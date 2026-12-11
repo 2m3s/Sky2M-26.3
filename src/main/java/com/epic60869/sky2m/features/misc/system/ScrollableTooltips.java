@@ -167,7 +167,7 @@ public final class ScrollableTooltips {
     }
 
     private static boolean isHorizontalModifierDown(Sky2MConfig.TooltipScroll settings) {
-        return (settings.useLeftShift && isKeyDown(InputConstants.KEY_LSHIFT)) || isKeyDown(settings.horizontalMovementKey);
+        return isKeyDown(settings.horizontalMovementKey);
     }
 
     /** A MoulConfig keybind: a key, or a mouse button (see Input.bindMouseButton). */
