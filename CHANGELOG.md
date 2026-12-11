@@ -223,6 +223,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 - Livid (F5/M5) uses the same Livid Finder as 26.2: it boxes and labels the real Livid with a line to her, can hide the wrong ones (Hide Wrong Livids) and has a Color Override, instead of the old Livid Solver.
 
 ### Removed
+- Remove Rival Alerts and the Weekly Rival Recap. The Rival HUD stays.
 - Remove the Translator (Click to Translate and the Translate Button).
 - Remove the DVD Screensaver and the Trail.
 - Remove the Dungeon Sim's M6 Terracottas that kept rising during Sadan's Giants phase.
