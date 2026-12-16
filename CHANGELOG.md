@@ -40,6 +40,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 - Zombie Shootout lamp timer (Events > Carnival > Zombie Shootout, on with Zombie Shootout): a HUD with how long a lit Redstone Lamp stays lit, the lamp highlighted in red, and an optional line to it.
 
 ### Changed
+- Replace GUI > Status Bars with Custom Stats: Health, Defense and Mana each put that stat on its own HUD you can move anywhere in /s2 gui, and take it out of the action bar while it's on (Mana takes overflow mana with it). Speed (the old Speed Number) stays as it was. Health, Defense and Mana start off.
 - Redesign the Inventory HUD: a dark rounded panel with flat slots and your character, wearing your armor, on the left. Show Hotbar (off by default) adds your hotbar under it with the held slot outlined, Show Character turns the character off, and Background Opacity fades the panel and slots. The old Dark and Vanilla styles and the Vertical layout are gone.
 - Timers write their time like the profit trackers, in hours, minutes and seconds ("1h 27m 49s" instead of "87:49"), and uptime lines use the profit trackers' colours (grey label, aqua time, red "(paused)"): Powder Tracker (its Time line is now Uptime and shows when it's paused), Gemstone Tracker, Zealot Counter, Diana Playtime, Mineshaft Stats, the Mineshaft timer and freeze time, the Glacite Mineshaft cave-in, mining event times, /s2 timer and the private chat timer.
 - The Craft Helper (Recipe HUD) lists the recipe's own ingredients first, with what each one is crafted from under it, instead of only the base items ("0/160 Enchanted Diamond" with "0/25,600 Diamond" under it). The lines under an ingredient count what you own of it in those items too, so each Enchanted Diamond counts as 160 Diamonds. Clicking an ingredient no longer does anything, and the title line has a ✖: click it with a menu open to stop tracking the recipe and hide the HUD.
@@ -87,6 +88,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 - Livid (F5/M5) uses the same Livid Finder as 26.2: it boxes and labels the real Livid with a line to her, can hide the wrong ones (Hide Wrong Livids) and has a Color Override, instead of the old Livid Solver.
 
 ### Removed
+- Remove the status bars (the health, mana, defense, XP and speed bars, Bar Width, Show Numbers and Hide Action Bar Stats); Custom Stats replaces them.
 - Remove Recipe HUD Click To Get From Sacks (clicking a Craft Helper ingredient ran /gfs).
 - Remove the Metal Detector Solver's "You found the treasure in N seconds" message and its Show Time Taken setting.
 - Remove Revert Master Stars and Pack Disabler. Its item table still provides profile viewer icons for new items.
