@@ -47,7 +47,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 ### Changed
 - Rename the ordered waypoints command /sho to /s2o, so it no longer clashes with SkyHanni (/shordered is gone too; /s2 sho still works).
 - Make Crystal Hollows waypoints stand out: a wide coloured column over each one, a thick outline, names and distances that grow with distance so they stay readable from far away, the one under your crosshair getting bigger and showing its coordinates, and an optional line to the nearest waypoint (Line To Nearest Waypoint).
-- Make the Crystal Hollows map easier to read: a bigger map with darker zones and zone names, bigger markers, names on a dark backing that no longer print over each other, an arrow showing which way you face, and a list under the map of every place on it, nearest first, with its distance and an arrow pointing the way (Map Place List).
+- Make the Crystal Hollows map easier to read: a bigger map with darker zones and zone names, bigger markers, names on a dark backing that no longer print over each other, and an arrow showing which way you face.
 - Tidy up duplicated code (no change to features).
 - Count Crystal Nucleus loot only once you pick the bundle up, so the tracker no longer spoils what's in it.
 - Speed up the slowest HUDs: the Profit Tracker no longer re-reads its text and rebuilds every item icon each frame, the Craft Helper finds item names straight away instead of searching the whole item list for every line each tick and keeps its lines until the recipe changes, and Skill Progress, Skill ETA, the Crystal Hollows Map and HUDs with a HUD theme reuse their text between frames.
@@ -102,6 +102,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 - Livid (F5/M5) uses the same Livid Finder as 26.2: it boxes and labels the real Livid with a line to her, can hide the wrong ones (Hide Wrong Livids) and has a Color Override, instead of the old Livid Solver.
 
 ### Removed
+- Remove the place list under the Crystal Hollows map.
 - Remove the status bars (the health, mana, defense, XP and speed bars, Bar Width, Show Numbers and Hide Action Bar Stats); Custom Stats replaces them.
 - Remove Recipe HUD Click To Get From Sacks (clicking a Craft Helper ingredient ran /gfs).
 - Remove the Metal Detector Solver's "You found the treasure in N seconds" message and its Show Time Taken setting.
