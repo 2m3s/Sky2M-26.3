@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 package com.epic60869.sky2m.mixin.items;
 
-import com.epic60869.sky2m.features.helditem.HeldItemSwing;
-import com.epic60869.sky2m.features.helditem.HeldItemTransforms;
+import com.epic60869.sky2m.core.hook.items.Sky2MHeldItemMixinHooks;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -34,12 +33,7 @@ public abstract class Sky2MHeldItemMixin {
     private void sky2m$transformHeldItem(ItemStackRenderState state, PoseStack pose, SubmitNodeCollector collector, int light, int overlay, int outline,
                                             Operation<Void> original, @Local(argsOnly = true) ItemStack stack) {
         pose.pushPose();
-        try {
-            HeldItemTransforms.apply(stack, pose);
-        } catch (Throwable ignored) {}
-        try {
-            HeldItemSwing.apply(stack, pose);
-        } catch (Throwable ignored) {}
+        Sky2MHeldItemMixinHooks.SLOT.get().transformHeldItem(stack, pose);
         original.call(state, pose, collector, light, overlay, outline);
         pose.popPose();
     }
@@ -51,31 +45,19 @@ public abstract class Sky2MHeldItemMixin {
         var local = Minecraft.getInstance().player;
         HumanoidArm mainArm = local == null ? HumanoidArm.RIGHT : local.getMainArm();
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? mainArm : mainArm.getOpposite();
-        HeldItemSwing.renderWithSwing(stack, attack, arm,
+        Sky2MHeldItemMixinHooks.SLOT.get().renderWithSwing(stack, attack, arm,
             () -> original.call(player, hands, frameInterp, xRot, hand, attack, stack, inverseArmHeight, pose, collector, light));
     }
 
     /** Swing In Place: the swing still turns the item, without its slide across the screen. */
     @WrapOperation(method = "swingArm", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"))
     private void sky2m$swingInPlace(PoseStack pose, float x, float y, float z, Operation<Void> original) {
-        boolean skip;
-        try {
-            skip = HeldItemSwing.skipSwingSlide();
-        } catch (Throwable e) {
-            skip = false;
-        }
-        if (!skip) original.call(pose, x, y, z);
+        Sky2MHeldItemMixinHooks.SLOT.get().swingInPlace(pose, x, y, z, original);
     }
 
     /** Swing style Item Only: the arm doesn't swing (the item does, when it's submitted). */
     @Inject(method = "swingArm", at = @At("HEAD"), cancellable = true)
     private void sky2m$replaceHeldItemSwing(float attack, PoseStack pose, int invert, HumanoidArm arm, CallbackInfo ci) {
-        boolean replaced;
-        try {
-            replaced = HeldItemSwing.replaceVanillaSwing();
-        } catch (Throwable e) {
-            replaced = false;
-        }
-        if (replaced) ci.cancel();
+        Sky2MHeldItemMixinHooks.SLOT.get().replaceHeldItemSwing(ci);
     }
 }

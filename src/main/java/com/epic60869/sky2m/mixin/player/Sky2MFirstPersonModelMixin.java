@@ -1,6 +1,6 @@
 package com.epic60869.sky2m.mixin.player;
 
-import com.epic60869.sky2m.features.misc.playasmob.PlayAsMobRender;
+import com.epic60869.sky2m.core.hook.player.Sky2MFirstPersonModelMixinHooks;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
@@ -31,7 +31,7 @@ public abstract class Sky2MFirstPersonModelMixin {
             require = 0)
     private boolean sky2m$customArm(FirstPersonHandsAndItemsRenderer renderer, PoseStack pose, SubmitNodeCollector collector,
                                     int light, HumanoidArm arm, PlayerRenderState player) {
-        return !PlayAsMobRender.renderFirstPersonArm(arm, pose, collector, light);
+        return !Sky2MFirstPersonModelMixinHooks.SLOT.get().customArm(arm, pose, collector, light);
     }
 
     /** Just before vanilla draws the held item (the equip, swing and use transforms are already on the pose). */
@@ -43,7 +43,6 @@ public abstract class Sky2MFirstPersonModelMixin {
                                       PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
         AbstractClientPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
-        HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-        PlayAsMobRender.renderFirstPersonHeldArm(player, arm, pose, collector, light);
+        Sky2MFirstPersonModelMixinHooks.SLOT.get().armHoldingItem(player, hand, pose, collector, light);
     }
 }

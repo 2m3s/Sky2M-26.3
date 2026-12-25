@@ -1,6 +1,6 @@
 package com.epic60869.sky2m.mixin.render;
 
-import com.epic60869.sky2m.features.qol.VisualTweaks;
+import com.epic60869.sky2m.core.hook.render.Sky2MVisualCloudMixinHooks;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.renderer.CloudRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,13 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class Sky2MVisualCloudMixin {
     @Inject(method = "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At("HEAD"), cancellable = true)
     private void sky2m$noClouds(CloudStatus status, com.mojang.renderpearl.api.commands.RenderPass pass, CallbackInfo ci) {
-        if (VisualTweaks.hideClouds()) ci.cancel();
+        if (Sky2MVisualCloudMixinHooks.SLOT.get().hideClouds()) ci.cancel();
     }
 
     @Inject(method = "renderOit", at = @At("HEAD"), cancellable = true)
     private void sky2m$noCloudsOit(CloudStatus status, net.minecraft.client.renderer.oit.OitStage stage,
                                    com.mojang.renderpearl.api.textures.GpuTextureView target,
                                    net.minecraft.client.renderer.oit.OitRenderPassProvider.Parameters parameters, CallbackInfo ci) {
-        if (VisualTweaks.hideClouds()) ci.cancel();
+        if (Sky2MVisualCloudMixinHooks.SLOT.get().hideClouds()) ci.cancel();
     }
 }

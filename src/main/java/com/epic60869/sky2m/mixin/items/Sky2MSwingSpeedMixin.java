@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 package com.epic60869.sky2m.mixin.items;
 
-import com.epic60869.sky2m.features.helditem.HeldItemSwing;
+import com.epic60869.sky2m.core.hook.items.Sky2MSwingSpeedMixinHooks;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,6 +14,6 @@ public abstract class Sky2MSwingSpeedMixin {
     // 26.3: vanilla works the duration out in getModifiedSwingDuration (getCurrentSwingDuration is gone).
     @ModifyReturnValue(method = "getModifiedSwingDuration", at = @At("RETURN"))
     private int sky2m$swingDuration(int original) {
-        return HeldItemSwing.duration((LivingEntity) (Object) this, original);
+        return Sky2MSwingSpeedMixinHooks.SLOT.get().swingDuration((LivingEntity) (Object) this, original);
     }
 }
