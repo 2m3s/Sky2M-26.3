@@ -134,7 +134,9 @@ public final class Sky2MHudOverviewScreen extends Screen {
             boolean hoverName = mouseX >= c[0] && mouseX < c[1] - 6 && mouseY >= ry - 2 && mouseY < ry + ROW - 2;
             g.text(font, font.plainSubstrByWidth(e.name(), c[1] - c[0] - 6), c[0], ry, hoverName ? 0xFF55FFFF : 0xFFFFFFFF, false);
             g.text(font, on ? "On" : "Off", c[1], ry, on ? 0xFF55FF55 : GREY, false);
-            g.text(font, String.format(Locale.US, "%d, %d  ×%.1f", p.x, p.y, p.scale), c[2], ry, 0xFFB8C0CC, false);
+            String at = p.x <= Sky2MHuds.AUTO / 2 ? String.format(Locale.US, "By its menu  ×%.1f", p.scale)
+                : String.format(Locale.US, "%d, %d  ×%.1f", p.x, p.y, p.scale);
+            g.text(font, at, c[2], ry, 0xFFB8C0CC, false);
             g.text(font, off ? "Off-screen" : "On screen", c[3], ry, off ? 0xFFFFAA00 : GREY, false);
             drawButton(g, resetX(), ry - 2, RESET_W, "Reset", true, mouseX, mouseY);
             drawButton(g, editX(), ry - 2, EDIT_W, "Edit", on, mouseX, mouseY);

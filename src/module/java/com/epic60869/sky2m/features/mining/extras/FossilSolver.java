@@ -149,6 +149,12 @@ public final class FossilSolver {
     }
 
     public static void init() {
+        // The info panel can be moved and scaled in /s2 gui (open it in the Fossil Excavator).
+        Sky2MHuds.registerPanel(PANEL_ID, "Fossil Solver", () -> {
+            MiningExtrasConfig.FossilExcavator c = config();
+            return c != null && c.solver;
+        }, 150, 40, g -> Sky2MHuds.render(g, List.of(Component.literal("Possible fossils remaining: ").withStyle(ChatFormatting.YELLOW)
+            .append(Component.literal("4").withStyle(ChatFormatting.GREEN))), 0, 0, 1f));
         ClientTickEvents.END_CLIENT_TICK.register(FossilSolver::tick);
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             clear();
@@ -322,6 +328,10 @@ public final class FossilSolver {
             lines.add(Component.literal("Possible fossil types:").withStyle(ChatFormatting.YELLOW));
             for (Fossil f : possible) lines.add(Component.literal("- " + f.label).withStyle(ChatFormatting.GRAY));
         }
-        Sky2MHuds.render(g, lines, Math.max(4, left - Sky2MHuds.width(lines, 1f) - 6), top, 1f);
+        // Until it's moved in /s2 gui: left of the excavator.
+        int pw = Sky2MHuds.width(lines, 1f), ph = Sky2MHuds.height(lines, 1f);
+        Sky2MHuds.drawPanel(PANEL_ID, g, Math.max(4, left - pw - 6), top, pw, ph, pg -> Sky2MHuds.render(pg, lines, 0, 0, 1f));
     }
+
+    static final String PANEL_ID = "fossil_solver";
 }

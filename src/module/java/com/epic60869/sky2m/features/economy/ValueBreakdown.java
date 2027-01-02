@@ -218,21 +218,32 @@ public final class ValueBreakdown {
             if (x < 4 || x + w > screen.width - 4) x = Math.max(4, Math.min(x, screen.width - w - 4));
         }
 
-        // No background: the text has a shadow instead.
+        // No background: the text has a shadow instead. Until it's moved in /s2 gui it sits beside the menu as above.
         g.nextStratum();
-        g.item(stack, x + 6, y + 7);
-        g.text(font, name, x + 26, y + 7, 0xFFFFFFFF, true);
-        g.text(font, header, x + 26, y + 17, 0xFFFFFFFF, true);
-        int line = y + 8 + 20 + 4;
-        for (PanelLine l : lines) {
-            g.text(font, l.label(), x + 8 + l.indent(), line, 0xFFFFFFFF, true);
-            g.text(font, l.value(), x + w - 8 - font.width(l.value()), line, 0xFFFFFFFF, true);
-            line += 10;
-        }
-        line += 2;
-        g.fill(x + 6, line, x + w - 6, line + 1, 0xFF2C313A);
-        line += 5;
-        g.text(font, totalLine, x + 8, line, 0xFFFFFFFF, true);
+        com.epic60869.sky2m.features.core.Sky2MHuds.drawPanel(PANEL_ID, g, x, y, w, h, pg -> {
+            pg.item(stack, 6, 7);
+            pg.text(font, name, 26, 7, 0xFFFFFFFF, true);
+            pg.text(font, header, 26, 17, 0xFFFFFFFF, true);
+            int line = 8 + 20 + 4;
+            for (PanelLine l : lines) {
+                pg.text(font, l.label(), 8 + l.indent(), line, 0xFFFFFFFF, true);
+                pg.text(font, l.value(), w - 8 - font.width(l.value()), line, 0xFFFFFFFF, true);
+                line += 10;
+            }
+            line += 2;
+            pg.fill(6, line, w - 6, line + 1, 0xFF2C313A);
+            line += 5;
+            pg.text(font, totalLine, 8, line, 0xFFFFFFFF, true);
+        });
+    }
+
+    static final String PANEL_ID = "item_value_panel";
+
+    /** Lets /s2 gui move and scale the panel (open it with a menu open and hover an item first). */
+    static void registerPanel() {
+        com.epic60869.sky2m.features.core.Sky2MHuds.registerPanel(PANEL_ID, "Estimated Item Value", ValueBreakdown::panelEnabled, 170, 60,
+            g -> g.text(net.minecraft.client.Minecraft.getInstance().font,
+                Component.literal("Estimated Item Value").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), 8, 8, 0xFFFFFFFF, true));
     }
 
     private record PanelLine(Component label, Component value, int indent) {}

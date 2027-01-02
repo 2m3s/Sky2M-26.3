@@ -61,6 +61,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 - Zombie Shootout lamp timer (Events > Carnival > Zombie Shootout, on with Zombie Shootout): a HUD with how long a lit Redstone Lamp stays lit, the lamp highlighted in red, and an optional line to it.
 
 ### Changed
+- Make panels shown beside menus movable and scalable in `/s2 gui`: the Recipe Chest panel, Kuudra Chest Profit, Estimated Item Value, Anvil Value, Trade Value and the Fossil Solver. Open `/s2 gui` (or its key) with the menu open to drag them or scroll to scale them; until moved they stay beside the menu, and Reset puts them back there.
 - Load the Sky2M Personal add-on's features together with Sky2M's features, so a live update reloads them too, and let add-ons hide markers on the Crystal Hollows map.
 - Split Sky2M into a small core and a feature module inside the same jar, so features can be reloaded without restarting the game. It is still one mod and one jar.
 - Check for new builds every 10 minutes instead of every minute, and right away when you join a server or the Sky2M server announces one, so the check stays under GitHub's rate limit.

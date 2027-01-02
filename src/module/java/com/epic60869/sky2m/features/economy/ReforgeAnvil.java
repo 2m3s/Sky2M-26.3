@@ -27,6 +27,17 @@ final class ReforgeAnvil {
 
     private ReforgeAnvil() {}
 
+    static final String PANEL_ID = "anvil_value";
+
+    /** Lets /s2 gui move and scale the anvil value line (open it with an anvil open). */
+    static void registerPanel() {
+        com.epic60869.sky2m.features.core.Sky2MHuds.registerPanel(PANEL_ID, "Anvil Value", () -> {
+            EconomyConfig c = Economy.config();
+            return c != null && c.anvilHelper;
+        }, 160, 13, g -> g.text(Minecraft.getInstance().font,
+            Component.literal("Anvil: ").withStyle(ChatFormatting.GOLD).append(Component.literal("1.2M + 800k").withStyle(ChatFormatting.YELLOW)), 3, 3, 0xFFFFFFFF, true));
+    }
+
     static void init() {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
@@ -52,10 +63,13 @@ final class ReforgeAnvil {
                         line = line.copy().append(Component.literal(" -> " + ValueBreakdown.coins(result)).withStyle(ChatFormatting.YELLOW))
                             .append(Component.literal(String.format(Locale.ENGLISH, " (%+,.0f)", diff)).withStyle(diff >= 0 ? ChatFormatting.GREEN : ChatFormatting.RED));
                     }
-                    int x = access.sky2m$getLeftPos();
-                    int y = access.sky2m$getTopPos() - 14;
-                    g.fill(x - 2, y - 2, x + font.width(line) + 4, y + 11, 0xB0101216);
-                    g.text(font, line, x + 1, y + 1, 0xFFFFFFFF, true);
+                    Component shown = line;
+                    int pw = font.width(line) + 6;
+                    // Until it's moved in /s2 gui: just above the anvil.
+                    com.epic60869.sky2m.features.core.Sky2MHuds.drawPanel(PANEL_ID, g, access.sky2m$getLeftPos() - 2, access.sky2m$getTopPos() - 16, pw, 13, pg -> {
+                        pg.fill(0, 0, pw, 13, 0xB0101216);
+                        pg.text(font, shown, 3, 3, 0xFFFFFFFF, true);
+                    });
                 });
             }
         });

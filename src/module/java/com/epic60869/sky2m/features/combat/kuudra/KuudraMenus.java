@@ -59,7 +59,14 @@ final class KuudraMenus {
         return c == null ? null : c.crimsonIsle.kuudra;
     }
 
+    static final String HUD_ID = "kuudra_chest_profit";
+
     static void init() {
+        // The chest profit panel can be moved and scaled in /s2 gui; until then it sits beside the chest menu.
+        com.epic60869.sky2m.features.core.Sky2MHuds.registerPanel(HUD_ID, "Kuudra Chest Profit", () -> {
+            KuudraConfig c = config();
+            return c != null && c.chestProfit;
+        }, 160, 40, g -> g.text(Minecraft.getInstance().font, "Kuudra Chest Profit", 4, 4, 0xFFFFAA00, true));
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             chests = Map.of();
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
@@ -250,28 +257,33 @@ final class KuudraMenus {
         var font = mc.font;
         List<Entry> items = new ArrayList<>(chest.items());
         items.sort(Comparator.comparingDouble(Entry::price).reversed());
-        int width = 150;
-        for (Entry e : items) width = Math.max(width, font.width(e.name()) + font.width(fmt(e.price())) + 14);
+        int inner = 150;
+        for (Entry e : items) inner = Math.max(inner, font.width(e.name()) + font.width(fmt(e.price())) + 14);
+        int width = inner;
         int lines = items.size() + 3;
+        int panelW = width + 8, panelH = lines * 10 + 12;
+        // Until it's moved in /s2 gui: right of the chest menu, or left of it when there's no room.
         int x = accessor.getX() + accessor.getImageWidth() + 6;
         if (x + width + 4 > g.guiWidth()) x = Math.max(2, accessor.getX() - width - 10);
-        int y = accessor.getY();
-        g.fill(x - 4, y - 4, x + width + 4, y + lines * 10 + 8, 0xD0101010);
-        int row = y;
-        for (Entry e : items) {
-            g.text(font, e.name(), x, row, 0xFFFFFFFF, true);
-            String price = fmt(e.price());
-            g.text(font, price, x + width - font.width(price), row, 0xFFAAAAAA, true);
+        Chest shown = chest;
+        com.epic60869.sky2m.features.core.Sky2MHuds.drawPanel(HUD_ID, g, x - 4, accessor.getY() - 4, panelW, panelH, pg -> {
+            pg.fill(0, 0, panelW, panelH, 0xD0101010);
+            int row = 4;
+            for (Entry e : items) {
+                pg.text(font, e.name(), 4, row, 0xFFFFFFFF, true);
+                String price = fmt(e.price());
+                pg.text(font, price, 4 + width - font.width(price), row, 0xFFAAAAAA, true);
+                row += 10;
+            }
+            row += 4;
+            pg.text(font, "Key Cost:", 4, row, 0xFFFF5555, true);
+            String cost = fmt(shown.keyCost());
+            pg.text(font, cost, 4 + width - font.width(cost), row, 0xFFFF5555, true);
             row += 10;
-        }
-        row += 4;
-        g.text(font, "Key Cost:", x, row, 0xFFFF5555, true);
-        String cost = fmt(chest.keyCost());
-        g.text(font, cost, x + width - font.width(cost), row, 0xFFFF5555, true);
-        row += 10;
-        g.text(font, "Profit:", x, row, 0xFF55FF55, true);
-        String profit = fmt(chest.profit());
-        g.text(font, profit, x + width - font.width(profit), row, chest.profit() >= 0 ? 0xFF55FF55 : 0xFFFF5555, true);
+            pg.text(font, "Profit:", 4, row, 0xFF55FF55, true);
+            String profit = fmt(shown.profit());
+            pg.text(font, profit, 4 + width - font.width(profit), row, shown.profit() >= 0 ? 0xFF55FF55 : 0xFFFF5555, true);
+        });
     }
 
     private static String fmt(double value) {

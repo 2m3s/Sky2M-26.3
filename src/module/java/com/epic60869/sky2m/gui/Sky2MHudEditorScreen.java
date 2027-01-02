@@ -158,8 +158,13 @@ public final class Sky2MHudEditorScreen extends Screen {
             if (!showAll && !com.epic60869.sky2m.features.core.Sky2MHuds.drawnRecently(hud.id(), openedAt)) continue;
             // Looked up each time: with HUD Layouts Per Area on, it's the layout of the area you're in, and a HUD only gets
             // its own place in that layout once it really moves.
-            elements.add(new EditableHud(hud.name(), () -> com.epic60869.sky2m.features.core.Sky2MHuds.placement(hud.id()).x,
-                () -> com.epic60869.sky2m.features.core.Sky2MHuds.placement(hud.id()).y,
+            // A menu panel that hasn't been moved is shown where its menu put it; dragging it gives it a place of its own.
+            elements.add(new EditableHud(hud.name(), () -> com.epic60869.sky2m.features.core.Sky2MHuds.unmovedPanel(hud.id())
+                    ? com.epic60869.sky2m.features.core.Sky2MHuds.panelEditorPosition(hud.id(), com.epic60869.sky2m.features.core.Sky2MHuds.editorWidth(hud), com.epic60869.sky2m.features.core.Sky2MHuds.editorHeight(hud))[0]
+                    : com.epic60869.sky2m.features.core.Sky2MHuds.placement(hud.id()).x,
+                () -> com.epic60869.sky2m.features.core.Sky2MHuds.unmovedPanel(hud.id())
+                    ? com.epic60869.sky2m.features.core.Sky2MHuds.panelEditorPosition(hud.id(), com.epic60869.sky2m.features.core.Sky2MHuds.editorWidth(hud), com.epic60869.sky2m.features.core.Sky2MHuds.editorHeight(hud))[1]
+                    : com.epic60869.sky2m.features.core.Sky2MHuds.placement(hud.id()).y,
                 (x, y) -> {
                     int nx = Math.max(0, x), ny = Math.max(0, y);
                     var current = com.epic60869.sky2m.features.core.Sky2MHuds.placement(hud.id());
@@ -191,7 +196,11 @@ public final class Sky2MHudEditorScreen extends Screen {
         }
         // Move every HUD to where it is drawn on this screen (GUI scale / window size may have changed since it
         // was placed), pulling anything off screen back into view so it can be grabbed.
-        for (EditableHud e : elements) e.setClamped(com.epic60869.sky2m.features.core.Sky2MHuds.mapX(e.x(), e.width()), com.epic60869.sky2m.features.core.Sky2MHuds.mapY(e.y(), e.height()));
+        for (EditableHud e : elements) {
+            // Unmoved menu panels keep following their menu until they're dragged.
+            if (e.type.startsWith("hud:") && com.epic60869.sky2m.features.core.Sky2MHuds.unmovedPanel(e.type.substring(4))) continue;
+            e.setClamped(com.epic60869.sky2m.features.core.Sky2MHuds.mapX(e.x(), e.width()), com.epic60869.sky2m.features.core.Sky2MHuds.mapY(e.y(), e.height()));
+        }
         com.epic60869.sky2m.features.core.Sky2MHuds.setReferenceToScreen();
     }
 

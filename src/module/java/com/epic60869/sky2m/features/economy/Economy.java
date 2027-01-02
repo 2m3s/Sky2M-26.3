@@ -45,6 +45,9 @@ public final class Economy {
             ReforgeAnvil.tooltip(stack, lines);
         });
 
+        ValueBreakdown.registerPanel();
+        ReforgeAnvil.registerPanel();
+        TradeValue.registerPanel();
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
             ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> ValueBreakdown.renderPanel(g, container));

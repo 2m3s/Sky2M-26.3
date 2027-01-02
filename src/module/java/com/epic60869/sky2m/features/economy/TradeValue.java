@@ -22,6 +22,17 @@ final class TradeValue {
 
     private TradeValue() {}
 
+    static final String PANEL_ID = "trade_value";
+
+    /** Lets /s2 gui move and scale the trade value panel (open it with a trade open). */
+    static void registerPanel() {
+        com.epic60869.sky2m.features.core.Sky2MHuds.registerPanel(PANEL_ID, "Trade Value", () -> {
+            EconomyConfig c = Economy.config();
+            return c != null && c.tradeValue;
+        }, 200, 24, g -> g.text(Minecraft.getInstance().font,
+            Component.literal("You offer: ").withStyle(ChatFormatting.GOLD).append(Component.literal("12.5M").withStyle(ChatFormatting.YELLOW)), 3, 3, 0xFFFFFFFF, true));
+    }
+
     static void init() {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
@@ -50,9 +61,13 @@ final class TradeValue {
                 Component line2 = Component.literal("Difference: ").withStyle(ChatFormatting.GOLD)
                     .append(Component.literal(String.format(java.util.Locale.ENGLISH, "%+,.0f", diff)).withStyle(diff >= 0 ? ChatFormatting.GREEN : ChatFormatting.RED))
                     .append(Component.literal("  (items only, not coins)").withStyle(ChatFormatting.DARK_GRAY));
-                g.fill(x - 2, y - 2, x + Math.max(font.width(line1), font.width(line2)) + 4, y + 22, 0xB0101216);
-                g.text(font, line1, x + 1, y + 1, 0xFFFFFFFF, true);
-                g.text(font, line2, x + 1, y + 12, 0xFFFFFFFF, true);
+                int pw = Math.max(font.width(line1), font.width(line2)) + 6;
+                // Until it's moved in /s2 gui: just above the trade window.
+                com.epic60869.sky2m.features.core.Sky2MHuds.drawPanel(PANEL_ID, g, x - 2, y - 2, pw, 24, pg -> {
+                    pg.fill(0, 0, pw, 24, 0xB0101216);
+                    pg.text(font, line1, 3, 3, 0xFFFFFFFF, true);
+                    pg.text(font, line2, 3, 14, 0xFFFFFFFF, true);
+                });
             });
         });
     }

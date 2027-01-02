@@ -105,6 +105,82 @@ public final class Sky2MHuds {
         defaultPlacement(id, defaultX, defaultY);
     }
 
+    /**
+     * The saved x of a menu panel that hasn't been moved yet: it sits where its feature puts it (beside the menu) until
+     * it's dragged in /s2 gui. Far below any real position, so screen rescaling never turns it into one.
+     */
+    public static final int AUTO = -100_000;
+    /** Where each unmoved menu panel was last drawn (screen coordinates), so /s2 gui shows it there. */
+    private static final Map<String, int[]> AUTO_POS = new java.util.HashMap<>();
+    /** The unscaled size each menu panel was last drawn at, for its box in /s2 gui. */
+    private static final Map<String, int[]> PANEL_SIZE = new java.util.HashMap<>();
+
+    /**
+     * Registers a panel that a feature draws inside a menu (next to a chest, an anvil...), so /s2 gui can move and scale
+     * it. It is never drawn on the HUD; {@code preview} draws a stand-in at 0, 0 in the editor when it hasn't been seen
+     * yet. Open /s2 gui (or its key) with the menu open to place it where it shows.
+     */
+    public static void registerPanel(String id, String name, BooleanSupplier enabled, int previewWidth, int previewHeight,
+                                     java.util.function.Consumer<GuiGraphicsExtractor> preview) {
+        registerCustom(id, name, enabled, new CustomHud() {
+            @Override public int width() { int[] s = PANEL_SIZE.get(id); return s != null ? s[0] : previewWidth; }
+            @Override public int height() { int[] s = PANEL_SIZE.get(id); return s != null ? s[1] : previewHeight; }
+            @Override public boolean visible() { return false; }
+            @Override public void render(GuiGraphicsExtractor graphics, boolean isPreview) {
+                int[] s = PANEL_SIZE.get(id);
+                if (s != null) graphics.fill(0, 0, s[0], s[1], 0x60101010);
+                preview.accept(graphics);
+            }
+        }, AUTO, AUTO);
+    }
+
+    /** Whether this HUD is a menu panel that still sits where its feature puts it. */
+    public static boolean unmovedPanel(String id) {
+        Placement p = PLACEMENTS.get(id);
+        if (p == null) return false;
+        String group = layoutGroup();
+        Placement used = group.equals(LAYOUT_DEFAULT) ? p : resolveLayout(LAYOUTS.get(group), id, p);
+        return used.x <= AUTO / 2;
+    }
+
+    /**
+     * Draws a menu panel {@code width} x {@code height} (unscaled) with {@code draw} at 0, 0: at {@code autoX}, {@code autoY}
+     * until it's moved in /s2 gui, then where it was put, at its /s2 gui scale. Returns {x, y, scale} as drawn, for
+     * turning mouse positions into the panel's own coordinates.
+     */
+    public static float[] drawPanel(String id, GuiGraphicsExtractor graphics, int autoX, int autoY, int width, int height,
+                                    java.util.function.Consumer<GuiGraphicsExtractor> draw) {
+        Placement p = placement(id);
+        int w = Math.round(width * p.scale), h = Math.round(height * p.scale);
+        PANEL_SIZE.put(id, new int[]{width, height});
+        int x, y;
+        if (p.x <= AUTO / 2) {
+            x = clampX(autoX, w);
+            y = clampY(autoY, h);
+            AUTO_POS.put(id, new int[]{x, y});
+        } else {
+            x = mapX(p.x, w);
+            y = mapY(p.y, h);
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate((float) x, (float) y);
+        graphics.pose().scale(p.scale, p.scale);
+        try {
+            draw.accept(graphics);
+        } finally {
+            graphics.pose().popMatrix();
+        }
+        return new float[]{x, y, p.scale};
+    }
+
+    /** Screen position of an unmoved menu panel in /s2 gui: where it was last drawn, else the middle of the screen. */
+    public static int[] panelEditorPosition(String id, int w, int h) {
+        int[] at = AUTO_POS.get(id);
+        var window = Minecraft.getInstance().getWindow();
+        if (at == null) at = new int[]{(window.getGuiScaledWidth() - w) / 2, (window.getGuiScaledHeight() - h) / 2};
+        return new int[]{clampX(at[0], w), clampY(at[1], h)};
+    }
+
     /** What to search the settings for, when a HUD's name isn't the name of its setting (right-click in /s2 gui). */
     private static final Map<String, String> SETTINGS_NAMES = new java.util.HashMap<>();
 
@@ -372,6 +448,7 @@ public final class Sky2MHuds {
 
     private static void rescale(Map<String, Placement> layout, int screenW, int screenH) {
         for (Placement p : layout.values()) {
+            if (p.x <= AUTO / 2) continue; // an unmoved menu panel: it has no position to rescale
             p.x = Math.round(p.x * (float) screenW / refWidth);
             p.y = Math.round(p.y * (float) screenH / refHeight);
         }
@@ -415,8 +492,15 @@ public final class Sky2MHuds {
     public static void renderCustom(GuiGraphicsExtractor graphics, Element element, boolean preview) {
         Placement p = placement(element.id());
         int[] size = customSize(element);
-        int x = mapX(p.x, Math.round(size[0] * p.scale));
-        int y = mapY(p.y, Math.round(size[1] * p.scale));
+        int x, y;
+        if (p.x <= AUTO / 2) {
+            int[] at = panelEditorPosition(element.id(), Math.round(size[0] * p.scale), Math.round(size[1] * p.scale));
+            x = at[0];
+            y = at[1];
+        } else {
+            x = mapX(p.x, Math.round(size[0] * p.scale));
+            y = mapY(p.y, Math.round(size[1] * p.scale));
+        }
         graphics.pose().pushMatrix();
         graphics.pose().translate((float) x, (float) y);
         graphics.pose().scale(p.scale, p.scale);
@@ -545,6 +629,7 @@ public final class Sky2MHuds {
         if (Minecraft.getInstance().getWindow() == null) return false;
         try {
             Placement p = placement(element.id());
+            if (p.x <= AUTO / 2) return false; // an unmoved menu panel follows its menu
             int w = editorWidth(element), h = editorHeight(element);
             int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
             int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
