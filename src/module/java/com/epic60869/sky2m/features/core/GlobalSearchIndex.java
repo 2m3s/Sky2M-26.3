@@ -93,6 +93,7 @@ public final class GlobalSearchIndex {
         COMMAND_INFO.put("protect", "Protect the held or hovered item");
         COMMAND_INFO.put("prep", "What you need for runs of something (Nucleus Runs, Kuudra, Skeleton Keys) or any item, and what it costs");
         COMMAND_INFO.put("bingo", "View the monthly Bingo card and goal progress");
+        COMMAND_INFO.put("setchest", "Set the island chest you look at to a recipe: it shows what that recipe needs and is kept out of /s2 recipe");
     }
     private static final List<String> FALLBACK_COMMANDS = List.of("settings", "gui", "huds", "notes", "search", "find", "featuresearch", "calc",
         "chat", "discord", "debug", "whatsnew", "perf", "keyconflicts", "errors", "selftest", "protect", "recipe", "nick");

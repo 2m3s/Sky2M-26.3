@@ -140,7 +140,20 @@ public final class Sky2MRecipeCommand {
 
     private static int run(CommandContext<FabricClientCommandSource> context) {
         String raw = StringArgumentType.getString(context, "item").trim();
-        // "<item>" or "<item> <amount>", as in SkyOcean.
+        Wanted wanted = parseWanted(raw);
+        if (wanted == null) {
+            message("Unknown SkyBlock item: " + raw, 0xFF5555);
+            return 0;
+        }
+        Sky2MCraftHelper.select(wanted.id(), wanted.amount(), true);
+        return 1;
+    }
+
+    /** An item id and how many of it. */
+    record Wanted(String id, int amount) {}
+
+    /** "<item>" or "<item> <amount>", as in SkyOcean; null when there's no such item. */
+    static Wanted parseWanted(String raw) {
         String id = resolveId(raw);
         int amount = 1;
         if (id == null || !knownId(id)) {
@@ -153,12 +166,11 @@ public final class Sky2MRecipeCommand {
                 } catch (NumberFormatException ignored) {}
             }
         }
-        if (id == null) {
-            message("Unknown SkyBlock item: " + raw, 0xFF5555);
-            return 0;
-        }
-        Sky2MCraftHelper.select(id, amount, true);
-        return 1;
+        return id == null ? null : new Wanted(id, amount);
+    }
+
+    static CompletableFuture<Suggestions> itemSuggestions(CommandContext<FabricClientCommandSource> context, SuggestionsBuilder builder) {
+        return suggestItems(context, builder);
     }
 
     private static boolean knownId(String id) {

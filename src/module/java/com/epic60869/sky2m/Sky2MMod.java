@@ -116,6 +116,7 @@ public final class Sky2MMod implements com.epic60869.sky2m.core.module.Sky2MModu
         Sky2MRecipeCommand.init(); lap("Sky2MRecipeCommand.init");
         com.epic60869.sky2m.price.Sky2MPrep.init(); lap("Sky2MPrep.init");
         Sky2MCraftHelper.init(configDir); lap("Sky2MCraftHelper.init");
+        com.epic60869.sky2m.price.Sky2MRecipeChests.init(configDir); lap("Sky2MRecipeChests.init");
 
         RngHud.get().register();
         Sky2MRngHud.register(config); lap("Sky2MRngHud.register");
@@ -462,6 +463,7 @@ public final class Sky2MMod implements com.epic60869.sky2m.core.module.Sky2MModu
             .then(ClientCommands.literal("notes").executes(context -> openNotes()))
             .then(ClientCommands.literal("search").executes(context -> openStorageSearch()))
             .then(Sky2MRecipeCommand.command())
+            .then(com.epic60869.sky2m.price.Sky2MRecipeChests.command())
             .then(Sky2MRecipeCommand.priceGraphCommand())
             .then(com.epic60869.sky2m.price.Sky2MPrep.command())
             .then(com.epic60869.sky2m.features.profileviewer.Sky2MWeightCommand.command())

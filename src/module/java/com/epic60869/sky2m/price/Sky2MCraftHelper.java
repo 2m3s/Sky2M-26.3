@@ -432,9 +432,13 @@ public final class Sky2MCraftHelper {
         final Map<String, Integer> storage;
 
         Tracker(Map<String, Integer> storage) {
+            this(storage, true);
+        }
+
+        Tracker(Map<String, Integer> storage, boolean withInventory) {
             this.storage = new HashMap<>(storage);
             var player = Minecraft.getInstance().player;
-            if (player == null) return;
+            if (player == null || !withInventory) return;
             for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                 ItemStack stack = player.getInventory().getItem(i);
                 String id = Compat.neuName(stack);
@@ -465,7 +469,8 @@ public final class Sky2MCraftHelper {
         lastRefresh = now;
         if (now - lastStorageRefresh > 5000) {
             lastStorageRefresh = now;
-            Map<String, Integer> counts = new HashMap<>(Sky2MStorageSearch.storedItemCounts());
+            // Chests set to their own recipe with /s2 setchest are kept for that recipe: they don't count here.
+            Map<String, Integer> counts = new HashMap<>(Sky2MStorageSearch.storedItemCounts(Sky2MRecipeChests.assignedChests()));
             addSacks(tree, counts, new HashSet<>());
             storageCounts = counts;
         }
@@ -550,6 +555,26 @@ public final class Sky2MCraftHelper {
             evaluate(root, null, 0, tracker, "", false, rows);
             for (Row r : rows) {
                 out.add(new PlanRow(r.id(), depth(r.prefix()), r.available() + r.throughParents(), r.needed() + r.throughParents(), r.leaf()));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The plan against {@code contents} alone (id -> how many), for /s2 setchest: no inventory, storage or sacks, and
+     * like the Craft Helper, owning the item itself doesn't zero out its ingredients. Rows are depth first; an
+     * ingredient's own ingredients count toward it (800 Enchanted Mithril under 10 Refined Mithril).
+     */
+    public static List<PlanRow> rows(Plan plan, Map<String, Integer> contents) {
+        Tracker tracker = new Tracker(contents, false);
+        List<PlanRow> out = new ArrayList<>();
+        for (Node root : plan.roots) {
+            List<Row> rows = new ArrayList<>();
+            evaluate(root, null, 0, tracker, "", true, rows);
+            for (Row r : rows) {
+                int depth = depth(r.prefix());
+                int extra = depth > 1 ? r.throughParents() : 0;
+                out.add(new PlanRow(r.id(), depth, r.available() + extra, r.needed() + extra, r.leaf()));
             }
         }
         return out;

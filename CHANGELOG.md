@@ -5,6 +5,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 ## Unreleased
 
 ### Added
+- Add recipe chests: look at a chest on your island and use `/s2 setchest <item> [amount]` (like `/s2 recipe`). Opening that chest shows a panel beside it with every ingredient of the recipe and how many of each the chest holds, with item icons. Click Sub-ingredients to also show what an ingredient you're short of is made from, so you can store its parts until you make it (Enchanted Mithril toward Refined Mithril). Each chest can have its own recipe, and items in those chests no longer count toward `/s2 recipe`, so you can work on several recipes at once. `/s2 setchest list` shows them, `/s2 setchest clear` frees the chest you look at.
 - Open `/s2 bingo` to see all 25 goals and hover for details. The Bingo Progress HUD tracks personal completions from chat and the in-game card, with community progress from Hypixel.
 - Automatic mineshaft routes show the current waypoint and the next two during normal play.
 - Added a Corpse Tracker HUD with counts by type and session profit. Open `/s2 tracker` and choose Mining > Frozen Corpses for all-time loot.

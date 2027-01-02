@@ -556,8 +556,35 @@ public final class Sky2MStorageSearch {
     }
 
     private static String chestKey(Minecraft mc, BlockPos first, BlockPos second) {
-        String key = profilePrefix(mc) + "CHEST|" + first.getX() + "," + first.getY() + "," + first.getZ();
-        return second == null ? key : key + ";" + second.getX() + "," + second.getY() + "," + second.getZ();
+        return profilePrefix(mc) + "CHEST|" + chestId(first, second);
+    }
+
+    /** A chest's positions as "x,y,z" or, for a double chest, "x,y,z;x,y,z" (the half holding slots 0-26 first). */
+    private static String chestId(BlockPos first, BlockPos second) {
+        String id = first.getX() + "," + first.getY() + "," + first.getZ();
+        return second == null ? id : id + ";" + second.getX() + "," + second.getY() + "," + second.getZ();
+    }
+
+    /** The id of the chest at {@code pos} (either half of a double chest gives the same id), or null when it isn't a chest. */
+    public static String chestIdAt(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChestBlock)) return null;
+        ChestType type = state.getValue(ChestBlock.TYPE);
+        if (type == ChestType.SINGLE) return chestId(pos, null);
+        BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
+        return type == ChestType.RIGHT ? chestId(pos, other) : chestId(other, pos);
+    }
+
+    /** The id of the island chest whose menu is open now, or null. */
+    public static String openChestId() {
+        Minecraft mc = Minecraft.getInstance();
+        if (chestScreen == null || mc.gui.screen() != chestScreen || chestFirst == null || !onPrivateIsland()) return null;
+        return chestId(chestFirst, chestSecond);
+    }
+
+    /** Whether you're on your private island, where island chests are remembered. */
+    public static boolean onIsland() {
+        return onPrivateIsland();
     }
 
     private static List<BlockPos> chestPositions(String key) {
@@ -1005,9 +1032,16 @@ public final class Sky2MStorageSearch {
     }
 
     public static Map<String, Integer> storedItemCounts() {
+        return storedItemCounts(java.util.Set.of());
+    }
+
+    /** {@link #storedItemCounts()} without the island chests whose ids ({@link #chestIdAt}) are in {@code skipChests}. */
+    public static Map<String, Integer> storedItemCounts(java.util.Set<String> skipChests) {
         Map<String, Integer> counts = new java.util.HashMap<>();
         for (Map.Entry<String, Page> entry : new ArrayList<>(pages.entrySet())) {
             if (!currentProfile(entry.getKey()) || "MUSEUM".equals(entry.getValue().type())) continue;
+            if (!skipChests.isEmpty() && "CHEST".equals(entry.getValue().type())
+                && skipChests.contains(entry.getKey().substring(entry.getKey().lastIndexOf('|') + 1))) continue;
             Map<String, Integer> pageCounts = pageCounts(entry.getValue().blob());
             if (pageCounts != null) pageCounts.forEach((id, n) -> counts.merge(id, n, Integer::sum));
         }
