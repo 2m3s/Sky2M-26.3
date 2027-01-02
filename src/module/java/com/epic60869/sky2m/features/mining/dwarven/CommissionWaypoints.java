@@ -34,6 +34,59 @@ public final class CommissionWaypoints {
         new String[]{"glacite walker", "Glacite Walker"},
         new String[]{"treasure hoarder", "Treasure Hoarder"});
     private static boolean loaded;
+    private static Vec3 ice;
+    private static long nextIceCheck;
+
+    // The tunnel graph has no Glacite vein nodes. Check nearby packed ice instead of labelling another ore.
+    private static Vec3 nearbyGlacite(Vec3 me) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || !Sky2MLocation.inGlaciteTunnels()) return null;
+        if (System.currentTimeMillis() < nextIceCheck) return ice;
+        nextIceCheck = System.currentTimeMillis() + 1000;
+        ice = null;
+        BlockPos center = BlockPos.containing(me);
+        // 26.3's withinManhattan takes one distance only: scan the same 14/7/14 box and keep the nearest exposed ice.
+        int best = Integer.MAX_VALUE;
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-14, -7, -14), center.offset(14, 7, 14))) {
+            int distance = p.distManhattan(center);
+            if (distance >= best) continue;
+            if (!mc.level.hasChunkAt(p) || !mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.PACKED_ICE)) continue;
+            if (mc.level.getBlockState(p.above()).isAir() || mc.level.getBlockState(p.north()).isAir()
+                    || mc.level.getBlockState(p.south()).isAir() || mc.level.getBlockState(p.east()).isAir()
+                    || mc.level.getBlockState(p.west()).isAir()) {
+                ice = Vec3.atCenterOf(p.above());
+                best = distance;
+            }
+        }
+        return ice;
+    }
+
+    private static boolean tunnelTargets() {
+        var c = Sky2MConfig.current();
+        return c != null && c.mining.glaciteMineshaft.tunnelTargets;
+    }
+
+    private static String tunnelMaterial(String commission) {
+        String name = commission.toUpperCase(Locale.ROOT);
+        if (!name.contains("COLLECTOR")) return "";
+        for (String material : List.of("AQUAMARINE", "PERIDOT", "CITRINE", "ONYX", "TUNGSTEN", "UMBER", "GLACITE")) {
+            if (name.contains(material)) return material;
+        }
+        return "";
+    }
+
+    private static Vec3 tunnelSpot(IslandGraph graph, String commission, Vec3 me) {
+        String material = tunnelMaterial(commission);
+        if (material.equals("GLACITE")) return nearbyGlacite(me);
+        if (material.isEmpty() || graph == null) return null;
+        Vec3 best = null;
+        for (int i : graph.withTag("grind_ores")) {
+            String ore = Sky2MLocation.strip(graph.names[i]).toLowerCase(Locale.ROOT).replace(" gemstone", "");
+            if (!material.equalsIgnoreCase(ore)) continue;
+            if (best == null || graph.pos[i].distanceToSqr(me) < best.distanceToSqr(me)) best = graph.pos[i];
+        }
+        return best;
+    }
 
     private CommissionWaypoints() {}
 
@@ -45,7 +98,8 @@ public final class CommissionWaypoints {
     /** Whether the commission list should be kept up to date for the waypoints (the HUD may be off). */
     public static boolean wantsCommissions() {
         Sky2MConfig.MiningCommissions c = config();
-        return c != null && (c.waypoints || c.emissaryWaypoints) && Sky2MLocation.inDwarvenMines();
+        if (c == null || !Sky2MLocation.inDwarvenMines()) return false;
+        return c.waypoints || c.emissaryWaypoints || tunnelTargets();
     }
 
     public static void init() {
@@ -54,6 +108,7 @@ public final class CommissionWaypoints {
             if (!loaded) {
                 loaded = true;
                 IslandGraph.load(GRAPH);
+                IslandGraph.load("GLACITE_TUNNELS");
             }
             IslandGraph graph = IslandGraph.get(GRAPH);
             Minecraft mc = Minecraft.getInstance();
@@ -61,10 +116,18 @@ public final class CommissionWaypoints {
             Vec3 me = mc.player.position();
             Sky2MConfig.MiningCommissions c = config();
             boolean anyDone = false;
+
             for (Map.Entry<String, Boolean> commission : Sky2MCommissionHud.current().entrySet()) {
                 if (commission.getValue()) {
                     anyDone = true;
                     continue;
+                }
+                if (tunnelTargets()) {
+                    Vec3 spot = tunnelSpot(IslandGraph.get("GLACITE_TUNNELS"), commission.getKey(), me);
+                    if (spot != null) {
+                        mark(collector, spot, commission.getKey(), 0x55FFCC, me);
+                        continue;
+                    }
                 }
                 if (!c.waypoints) continue;
                 String target = targetOf(commission.getKey());

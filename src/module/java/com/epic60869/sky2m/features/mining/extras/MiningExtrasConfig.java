@@ -11,9 +11,65 @@ public final class MiningExtrasConfig {
 
     public static final class GlaciteMineshaft {
         @Expose
+        @ConfigOption(name = "Shaft Entry Chat", desc = "Show the shaft name and layout in local chat.")
+        @ConfigEditorBoolean
+        public boolean shaftChat = true;
+
+        @Expose
+        @ConfigOption(name = "Mineshaft Journal", desc = "Save runs by profile and show estimates on entry. Use /s2shaft for history, expenses and upgrades.")
+        @ConfigEditorBoolean
+        public boolean journal = true;
+
+        @Expose
+        @ConfigOption(name = "NPC Prices Only", desc = "Value drops and consumed items at NPC prices only. Unsellable items count as zero.")
+        @ConfigEditorBoolean
+        public boolean npcOnly = false;
+
+        @Expose
+        @ConfigOption(name = "Early Entry Warning", desc = "Warn when another portal appears within an estimated 30 seconds of entering a shaft.")
+        @ConfigEditorBoolean
+        public boolean entryWarning = true;
+
+        @Expose
+        @ConfigOption(name = "Possible Corpse Locations", desc = "Show unchecked spots for this layout with Corpse Finder. Visit a spot to clear it.")
+        @ConfigEditorBoolean
+        public boolean candidates = true;
+
+        @Expose
+        @ConfigOption(name = "Share Corpse Coordinates", desc = "Add a clickable party chat draft when you confirm a corpse. Press Enter to send.")
+        @ConfigEditorBoolean
+        public boolean shareCorpse = true;
+
+        @Expose
+        @ConfigOption(name = "Mining Lantern", desc = "Show remaining seconds and range for mining lanterns. Move in /s2 gui.")
+        @ConfigEditorBoolean
+        public boolean lantern = true;
+
+        @Expose
+        @ConfigOption(name = "Tunnel Commission Waypoints", desc = "Mark the nearest mining spot for each unfinished Glacite collector commission.")
+        @ConfigEditorBoolean
+        public boolean tunnelTargets = true;
+
+        @Expose
+        @ConfigOption(name = "Mineshaft Routes", desc = "Load the matching route on entry. Personal routes take priority, followed by built-in routes and SCT.")
+        @ConfigEditorBoolean
+        public boolean shaftRoutes = true;
+
+        @Expose
+        @ConfigOption(name = "Use Built-in Mining Routes", desc = "Automatically use bundled Mining Cat routes and Sapphire 1 from ShaftUtils. No downloads required.")
+        @ConfigEditorBoolean
+        public boolean communityRoutes = true;
+
+
+        @Expose
         @ConfigOption(name = "Corpse Finder", desc = "Mark Lapis, Tungsten, Umber and Vanguard corpses with a waypoint once you have seen them (not through walls), and turn the waypoint green when you loot them.")
         @ConfigEditorBoolean
         public boolean corpseFinder = false;
+
+        @Expose
+        @ConfigOption(name = "Corpse Tracker", desc = "Show corpse counts and session profit in mineshafts. View all-time loot in /s2 tracker under Mining. Move the HUD in /s2 gui.")
+        @ConfigEditorBoolean
+        public boolean corpseTracker = true;
 
         @Expose
         @ConfigOption(name = "Corpse Profit", desc = "After looting a corpse, a chat message with its profit: the loot's value minus the key it used (Resourceful saves count). Hover for the items.")

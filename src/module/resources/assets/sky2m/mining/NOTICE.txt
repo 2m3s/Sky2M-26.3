@@ -1,0 +1,18 @@
+Mining location data
+
+Surveyor by forenick, LGPL-3.0, LICENSE-Surveyor.txt and the accompanying GPL-3.0 license.
+Unmodified corpse_spots.txt from https://raw.githubusercontent.com/forenick/surveyor/2d4dca10f90ac571eea344b2ec8bbccea59283e9/src/main/resources/skysurveyor/corpse_spots.txt
+
+ShaftUtils by DeveloperGr3y, CC0-1.0, LICENSE-ShaftUtils.txt.
+Additional corpse coordinates from https://raw.githubusercontent.com/DeveloperGr3y/ShaftUtils/c9a38786f61533e63d9fef20f320c70b02072c4f/src/main/resources/assets/shaftutils/corpse_spawns.json
+
+SkyHanni-REPO by hannibal2, MIT, LICENSE-SkyHanni.txt.
+GLACITE_TUNNELS and DWARVEN_MINES from https://raw.githubusercontent.com/hannibal002/SkyHanni-REPO/0ef140b4d96d80c5a61759e56622d483d2de324a/constants/island_graphs/
+
+routes.json contains ordered block coordinates. The Mining Cult routes are separate
+community contributions outside the ShaftUtils CC0 license.
+Mining Cat, 17 shaft routes and the MSB Peridot spawning route, converted from Waypointer
+with the disabled Jasper waypoint omitted. Crystal variants use the same route.
+https://discord.com/channels/963602635720622090/1575560531899850762
+Sapphire 1 from Mining Cult via ShaftUtils, converted to ordered coordinates.
+https://raw.githubusercontent.com/DeveloperGr3y/ShaftUtils/c9a38786f61533e63d9fef20f320c70b02072c4f/src/main/resources/assets/shaftutils/routes/SAPP_1.json

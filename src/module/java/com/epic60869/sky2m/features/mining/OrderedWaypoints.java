@@ -56,7 +56,7 @@ import java.util.zip.GZIPInputStream;
  */
 public final class OrderedWaypoints {
     private static final String SKYTILS_V1 = "<Skytils-Waypoint-Data>(V1):";
-    private static final RepoPattern SHAFT = RepoPattern.of("mining.OrderedWaypoints.SHAFT", "\\b([A-Z]{4}_[0-9C])\\b");
+    private static final RepoPattern SHAFT = RepoPattern.of("mining.OrderedWaypoints.SHAFT", "\\b([A-Z]{4}_[0-9CL])\\b");
     private static final double SNEAK_EYE = 1.27, STAND_EYE = 1.62;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -99,7 +99,11 @@ public final class OrderedWaypoints {
     private static int current, lastCloser;
     private static Map<String, List<Wp>> saved = new LinkedHashMap<>();
     private static Path file;
-    private static int shaftCheckTicks = -1;
+    private static List<Wp> suspended;
+    private static int resumeAt, routeTicks, attempts;
+    private static String autoKey = "", dismissed = "";
+
+
 
     private OrderedWaypoints() {}
 
@@ -114,12 +118,12 @@ public final class OrderedWaypoints {
         Sky2MWorldRender.register(OrderedWaypoints::render);
         Sky2MLocation.onAreaChange(area -> {
             FeatureConfigs.OrderedWaypoints c = config();
-            current = 0;
-            if (c != null && c.autoUnload) unload(false);
-            if (c != null && c.autoLoadShaft && "Mineshaft".equals(area)) shaftCheckTicks = 60;
+            dismissed = "";
+
+            if (c != null && c.autoUnload && autoKey.isEmpty()) unload(false);
         });
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (shaftCheckTicks > 0 && --shaftCheckTicks == 0) loadShaftRoute();
+            if (++routeTicks % 10 == 0) checkMiningRoute(mc);
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
             for (String root : Compat.COMMAND_ROOTS) dispatcher.register(ClientCommands.literal(root).then(tree("sho")));
@@ -156,6 +160,7 @@ public final class OrderedWaypoints {
         return ClientCommands.literal(name).executes(c -> run(() -> loadRoute("")))
             .then(ClientCommands.argument("name", StringArgumentType.word()).suggests((ctx, b) -> {
                 for (String key : saved.keySet()) b.suggest(key);
+                for (String key : MiningRoutes.names()) if (!saved.containsKey(key)) b.suggest(key);
                 return b.buildFuture();
             }).executes(c -> run(() -> loadRoute(StringArgumentType.getString(c, "name")))));
     }
@@ -194,10 +199,16 @@ public final class OrderedWaypoints {
 
     /** /s2o list (and the Routes tab of /s2 wp): the saved routes, each with a [Load] button. */
     public static void listRoutes() {
-        if (saved.isEmpty()) {
-            say(Component.literal("No saved routes yet. Copy a route and use /s2o load, then /s2o save <name>.").withStyle(ChatFormatting.GRAY));
-            return;
+        var built = Component.literal("Built-in mining routes:").withStyle(ChatFormatting.GOLD);
+        for (String id : MiningRoutes.names()) {
+            if (saved.containsKey(id)) continue;
+            built.append(Component.literal(" [" + id + "]").withStyle(s -> s.withColor(ChatFormatting.AQUA)
+                .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/s2o load " + id))
+                .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(
+                    Component.literal("Load " + MiningRoutes.pack(id).size() + " waypoints")))));
         }
+        if (built.getSiblings().size() > 0) say(built);
+        if (saved.isEmpty()) return;
         net.minecraft.network.chat.MutableComponent text = Component.literal("Saved routes:").withStyle(ChatFormatting.GOLD);
         for (Map.Entry<String, List<Wp>> e : saved.entrySet()) {
             text.append(Component.literal("\n  " + e.getKey() + " (" + e.getValue().size() + ") ").withStyle(ChatFormatting.WHITE))
@@ -206,6 +217,13 @@ public final class OrderedWaypoints {
                     .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Load " + e.getKey())))));
         }
         say(text);
+    }
+
+    /** Use the same one-based numbers and options.name as saved and clipboard routes. */
+    private static List<Wp> waypoints(List<BlockPos> points) {
+        List<Wp> result = new ArrayList<>(points.size());
+        for (BlockPos p : points) result.add(new Wp(p.getX(), p.getY(), p.getZ(), result.size() + 1));
+        return result;
     }
 
     private static void loadRoute(String name) {
@@ -225,20 +243,20 @@ public final class OrderedWaypoints {
             }
         } else {
             List<Wp> found = saved.get(name);
-            if (found == null) {
+            format = "saved";
+            if (found == null || found.isEmpty()) {
+                found = waypoints(MiningRoutes.pack(name.toUpperCase(Locale.ROOT)));
+                format = "built-in";
+            }
+            if (found.isEmpty()) {
                 error("Route " + name + " doesn't exist. Saved routes: " + String.join(", ", saved.keySet())
                     + ". To import a route from your clipboard, leave the route name blank.");
                 return;
             }
             loaded = found;
-            format = "saved";
         }
-        route = new ArrayList<>();
-        for (Wp w : loaded) route.add(w.copy());
-        Wp nearest = route.getFirst();
-        for (Wp w : route) if (w.distance() < nearest.distance()) nearest = w;
-        current = Math.max(0, nearest.number - 1);
-        shown.clear();
+
+        activate(loaded);
         say(Component.literal("Loaded " + route.size() + " ordered waypoints! (").withStyle(ChatFormatting.GREEN)
             .append(Component.literal(format).withStyle(ChatFormatting.YELLOW)).append(Component.literal(")").withStyle(ChatFormatting.GREEN)));
         FeatureConfigs.OrderedWaypoints c = config();
@@ -248,7 +266,19 @@ public final class OrderedWaypoints {
         }
     }
 
+    private static void activate(List<Wp> loaded) {
+        route = new ArrayList<>();
+        for (Wp w : loaded) route.add(w.copy());
+        Wp nearest = route.getFirst();
+        for (Wp w : route) if (w.distance() < nearest.distance()) nearest = w;
+        current = Math.max(0, nearest.number - 1);
+        lastCloser = -1;
+        shown.clear();
+    }
+
     private static void unload(boolean tell) {
+
+        if (tell && !autoKey.isEmpty()) dismissed = autoKey;
         if (tell && !route.isEmpty()) say(Component.literal("Unloaded ordered waypoints.").withStyle(ChatFormatting.YELLOW));
         route = new ArrayList<>();
         shown.clear();
@@ -372,15 +402,66 @@ public final class OrderedWaypoints {
         say(Component.literal("Toggled setup mode to " + c.setupMode).withStyle(ChatFormatting.GREEN));
     }
 
-    /** Auto-Load Shaft Routes: the Mineshaft's type (like TOPA_1) from the scoreboard, if a route has that name. */
-    private static void loadShaftRoute() {
+    public static String shaftCode() {
         for (String line : Sky2MLocation.scoreboard()) {
             Matcher m = SHAFT.matcher(line);
-            if (m.find() && saved.containsKey(m.group(1))) {
-                loadRoute(m.group(1));
-                return;
-            }
+            if (m.find()) return m.group(1);
         }
+        return "";
+    }
+
+    private static void checkMiningRoute(Minecraft mc) {
+        var c = config();
+        var cfg = Sky2MConfig.current();
+        if (c == null || cfg == null) return;
+        var mining = cfg.mining.glaciteMineshaft;
+
+        boolean shaft = Sky2MLocation.inMineshaft() && (mining.shaftRoutes || c.autoLoadShaft);
+        if (!shaft || mc.player == null || mc.level == null) {
+            if (suspended != null) {
+                route = suspended;
+                current = resumeAt;
+                suspended = null;
+                shown.clear();
+                lastCloser = -1;
+            }
+            autoKey = dismissed = "";
+            return;
+        }
+        String key = shaftCode();
+        if (key.isEmpty() || key.equals(dismissed)) return;
+        if (!key.equals(autoKey) || suspended == null) {
+            if (suspended == null) {
+                suspended = route;
+                resumeAt = current;
+            }
+            attempts = 0;
+            autoKey = key;
+            unload(false);
+        }
+        if (!route.isEmpty()) return;
+        List<Wp> personal = saved.get(key);
+        if (personal != null && !personal.isEmpty()) {
+            activate(personal);
+            say(Component.literal("Saved route • " + key + " • " + route.size() + " points").withStyle(ChatFormatting.AQUA));
+            return;
+        }
+        if (!mining.shaftRoutes) return;
+        List<BlockPos> points = mining.communityRoutes ? MiningRoutes.pack(key) : List.of();
+        String source = key.equals("SAPP_1") ? "ShaftUtils" : "Mining Cat";
+        if (points.isEmpty()) {
+            points = MiningRoutes.sct(key);
+            source = "SCT";
+        }
+
+        if (points.isEmpty()) {
+            if (++attempts == 6)
+                say(Component.literal("No route for " + key + ". Import one with /s2o load, then /s2o save " + key + ".")
+                    .withStyle(ChatFormatting.GRAY));
+            return;
+        }
+        route = waypoints(points);
+        say(Component.literal(source + " • " + key + " • " + route.size() + " points").withStyle(ChatFormatting.AQUA));
     }
 
     // ------------------------------------------------------------------------------------------------ formats
@@ -443,29 +524,33 @@ public final class OrderedWaypoints {
 
     private static void render(PrimitiveCollector collector) {
         FeatureConfigs.OrderedWaypoints c = config();
-        if (c == null || !c.enabled || route.isEmpty()) return;
-        decide(c);
+        if (c == null || (!c.enabled && autoKey.isEmpty()) || route.isEmpty()) return;
+        boolean shaft = !autoKey.isEmpty() && !c.showAll && !c.setupMode;
+        decide(c, shaft);
+        int currentSlot = shaft ? 0 : 1;
         for (int i = 0; i < shown.size(); i++) {
             int index = shown.get(i);
             if (index >= route.size()) continue;
             Wp wp = route.get(index);
-            String colour = c.showAll ? c.nextColor : switch (i) {
-                case 0 -> c.previousColor;
-                case 1 -> c.currentColor;
-                default -> i <= 1 + c.nextCount ? c.nextColor : "0:102:255:0:0";
-            };
+            String colour = c.nextColor;
+            if (!c.showAll) {
+                if (i < currentSlot) colour = c.previousColor;
+                else if (i == currentSlot) colour = c.currentColor;
+                else if (!shaft && i > currentSlot + c.nextCount) colour = "0:102:255:0:0";
+            }
             float[] rgb = rgb(colour);
             float alpha = alpha(colour);
             BlockPos pos = new BlockPos(wp.x, wp.y, wp.z);
             if (c.fillBlock) collector.submitFilledBox(pos, rgb, alpha, true);
             else collector.submitOutlinedBox(pos, rgb, c.outlineThickness, true);
-            boolean named = c.showName && (c.setupMode || c.showAll || i <= 1 + c.nextCount);
+            boolean named = c.showName && (shaft || c.setupMode || c.showAll || i <= 1 + c.nextCount);
             if (named) collector.submitText(Component.literal(String.valueOf(wp.number)).withStyle(ChatFormatting.YELLOW), new Vec3(wp.x + 0.5, wp.y + 2.5, wp.z + 0.5), true);
             if (c.showDistance) collector.submitText(Component.literal(String.format(Locale.US, "%,.1f m", wp.distance())).withStyle(ChatFormatting.YELLOW),
                 new Vec3(wp.x + 0.5, wp.y + 2.0, wp.z + 0.5), true);
         }
         if (shown.size() <= 1) return;
-        Wp trace = shown.size() == 2 ? route.get(shown.getFirst()) : route.get(shown.get(2));
+        int nextSlot = (currentSlot + 1) % shown.size();
+        Wp trace = route.get(shown.get(nextSlot));
         if (c.traceLine && !c.showAll && !c.setupMode) {
             collector.submitLineFromCursor(new Vec3(trace.x + 0.5, trace.y + 0.25, trace.z + 0.5), rgb(c.traceLineColor), alpha(c.traceLineColor), 2f);
         }
@@ -478,7 +563,7 @@ public final class OrderedWaypoints {
     }
 
     /** SkyHanni's decideWaypoints: what to show, and moving along the route as you reach waypoints. */
-    private static void decide(FeatureConfigs.OrderedWaypoints c) {
+    private static void decide(FeatureConfigs.OrderedWaypoints c, boolean shaft) {
         shown.clear();
         if (route.isEmpty()) return;
         current = Math.floorMod(current, route.size());
@@ -492,14 +577,15 @@ public final class OrderedWaypoints {
             }
         }
         Wp before = current - 1 >= 0 ? route.get(current - 1) : route.getLast();
-        shown.add(before.number - 1);
+        if (!shaft) shown.add(before.number - 1);
         Wp now = route.get(current);
         double toCurrent = now.distance();
         shown.add(now.number - 1);
         Wp next = current + 1 < route.size() ? route.get(current + 1) : route.getFirst();
         double toNext = next.distance();
         if (!shown.contains(next.number - 1)) shown.add(next.number - 1);
-        for (int i = 1; i < c.nextCount; i++) {
+        int nextCount = shaft ? 2 : c.nextCount;
+        for (int i = 1; i < nextCount; i++) {
             int index = (next.number - 1 + i) % route.size();
             if (!shown.contains(index)) shown.add(index);
         }
