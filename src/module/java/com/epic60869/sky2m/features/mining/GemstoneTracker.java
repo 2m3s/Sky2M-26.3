@@ -154,10 +154,11 @@ public final class GemstoneTracker {
     // ------------------------------------------------------------------------------------------------ counting
 
     private static void onChat(Sky2MChat.Message message) {
-        if (!enabled() || !Sky2MLocation.inMiningIsland()) return;
+        if ((!enabled() && !extrasActive()) || !Sky2MLocation.inMiningIsland()) return;
         String text = message.text().trim();
         Matcher pristine = PRISTINE.matcher(text);
         if (pristine.matches()) {
+            if (!enabled()) return;
             // The gemstones themselves arrive in the [Sacks] message (or your inventory): only count the proc here.
             long amount = Long.parseLong(pristine.group("amount"));
             for (Stats stats : List.of(session, total)) {
@@ -186,13 +187,25 @@ public final class GemstoneTracker {
     private static String idOf(String name) {
         name = Sky2MLocation.strip(name).trim();
         if (name.equals(GLOSSY_NAME)) return GLOSSY_ID;
+        if (extrasActive()) {
+            String metal = name.toUpperCase(Locale.ROOT).replace(' ', '_');
+            if (shaftMetal(metal)) return metal;
+        }
         Matcher m = GEM_NAME.matcher(name);
         if (!m.matches()) return null;
         String type = m.group(2).toUpperCase(Locale.ROOT);
         return TYPES.containsKey(type) ? m.group(1).toUpperCase(Locale.ROOT) + "_" + type + "_GEM" : null;
     }
 
+    private static boolean shaftMetal(String id) {
+        return switch (id) {
+            case "TUNGSTEN", "UMBER", "GLACITE", "TITANIUM_ORE", "MITHRIL_ORE", "TITANIUM", "MITHRIL" -> true;
+            default -> false;
+        };
+    }
+
     private static boolean tracked(String id) {
+        if (extrasActive() && shaftMetal(id)) return true;
         if (id.equals(GLOSSY_ID)) return true;
         Matcher m = GEM_ID.matcher(id);
         return m.matches() && TYPES.containsKey(m.group(2));
@@ -206,8 +219,15 @@ public final class GemstoneTracker {
         credits.put(id, new long[]{Math.max(keep, amount), now + CREDIT_MS});
     }
 
+    private static boolean extrasActive() {
+        return com.epic60869.sky2m.features.mining.extras.ShaftJournal.recording();
+    }
+
     private static void add(String id, long amount) {
         if (amount <= 0) return;
+        if (extrasActive()) com.epic60869.sky2m.features.mining.extras.ShaftJournal.gem(
+            id.equals("TITANIUM") || id.equals("MITHRIL") ? id + "_ORE" : id, amount);
+        if (!enabled() || shaftMetal(id)) return;
         for (Stats stats : List.of(session, total)) {
             if (id.equals(GLOSSY_ID)) stats.glossy += amount;
             else stats.gems.merge(id, amount, Long::sum);
@@ -226,7 +246,7 @@ public final class GemstoneTracker {
         long delta = lastTick == 0 ? 0 : Math.min(1_000L, now - lastTick);
         lastTick = now;
         if (dirty && ticks % 200 == 0) save();
-        if (!enabled() || mc.player == null || !Sky2MLocation.inMiningIsland()) {
+        if ((!enabled() && !extrasActive()) || mc.player == null || !Sky2MLocation.inMiningIsland()) {
             lastInventory = null;
             if (ticks % 10 == 0) cachedLines = List.of();
             return;
@@ -257,7 +277,7 @@ public final class GemstoneTracker {
             }
             lastInventory = inventory;
         }
-        if (ticks % 10 == 0) cachedLines = lines(now);
+        if (enabled() && ticks % 10 == 0) cachedLines = lines(now);
     }
 
     /** Gemstones and Glossy Gemstones in your inventory (not the armour or offhand slots). */

@@ -68,6 +68,7 @@ public final class TrackerHub {
         add("gemstones", "Gemstone Tracker", "Mining", GemstoneTracker::resetAll);
         add("scatha", "Scatha Tracker", "Mining", ScathaTracker::resetCounts);
         command("nucleus", "Crystal Nucleus Tracker", "Mining", "s2 resetnucleus");
+        add("corpses", "Corpse Tracker", "Mining", com.epic60869.sky2m.features.mining.extras.CorpseTracker::reset);
         add("fossils", "Fossil Excavation Profit", "Mining", ExcavatorProfit::reset);
         // Combat
         add("ghosts", "Ghost Counter", "Combat", GhostTracker::reset);

@@ -44,17 +44,22 @@ final class ExtrasUtil {
 
     /** What one item is worth by its plain name, or -1 when it has no id or price. */
     static double priceByName(String name) {
+        String id = idByName(name);
+        if (id.isEmpty()) return -1;
+        double price = Sky2MPriceTooltip.unitPrice(id);
+        return price > 0 ? price : -1;
+    }
+
+    static String idByName(String name) {
         String id = IDS.get(name);
         if (id == null) {
-            if (!RepoItems.itemsLoaded()) return -1;
+            if (!RepoItems.itemsLoaded()) return "";
             String found = bookOrShardId(name);
             if (found == null) found = RepoItems.idByLooseName(name);
             id = found == null ? "" : found;
             IDS.put(name, id);
         }
-        if (id.isEmpty()) return -1;
-        double price = Sky2MPriceTooltip.unitPrice(id);
-        return price > 0 ? price : -1;
+        return id;
     }
 
     /**

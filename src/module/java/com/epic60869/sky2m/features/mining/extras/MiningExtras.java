@@ -7,6 +7,9 @@ public final class MiningExtras {
     private MiningExtras() {}
 
     public static void init(Path configDir) {
+        ShaftJournal.init(configDir);
+        MiningLantern.init();
+        CorpseTracker.init(configDir);
         GlaciteMineshaft.init();
         MineshaftStats.init();
         PowderTrackerHud.init();

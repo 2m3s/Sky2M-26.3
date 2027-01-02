@@ -93,7 +93,15 @@ public final class GlaciteMineshaft {
     }
 
     private static final Map<UUID, Seen> CORPSES = new LinkedHashMap<>();
+    private static final List<BlockPos> candidates = new ArrayList<>();
+    private static final Map<BlockPos,Integer> inspected = new LinkedHashMap<>();
     private static BlockPos entrance, ladder;
+
+    static void layout(String code) {
+        candidates.clear();
+        candidates.addAll(CorpseLocations.forLayout(code));
+        inspected.clear();
+    }
     private static long enteredAt;
     private static int ticks;
     private static int pity = -1, pityMax = 2000;
@@ -104,6 +112,7 @@ public final class GlaciteMineshaft {
     private static final List<ExtrasUtil.Loot> LOOT = new ArrayList<>();
     private static double sessionProfit;
     private static int sessionCorpses;
+    private static boolean sessionNpc;
 
     private GlaciteMineshaft() {}
 
@@ -115,6 +124,8 @@ public final class GlaciteMineshaft {
     public static void init() {
         Sky2MLocation.onAreaChange(area -> {
             CORPSES.clear();
+            candidates.clear();
+            inspected.clear();
             entrance = null;
             ladder = null;
             enteredAt = 0;
@@ -135,6 +146,7 @@ public final class GlaciteMineshaft {
             Minecraft mc = Minecraft.getInstance();
             if (c == null || mc.player == null || !Sky2MLocation.inMineshaft()) return;
             if (c.corpseFinder) {
+                if (c.candidates) for (BlockPos p : candidates) label(collector, p, "Possible corpse", 0xFFCC66, mc);
                 for (Seen s : CORPSES.values()) {
                     if (!s.found) continue;
                     int colour = s.looted ? 0x55FF55 : s.type.colour;
@@ -203,24 +215,46 @@ public final class GlaciteMineshaft {
             if (seen.scans >= SEEN_SCANS) {
                 seen.found = true;
                 seen.pos = stand.blockPosition().above();
-                Sky2MAlerts.chat(Component.literal("Found a ").withStyle(ChatFormatting.YELLOW)
+                BlockPos pos = seen.pos;
+                MutableComponent found = Component.literal("Found a ").withStyle(ChatFormatting.YELLOW)
                     .append(Component.literal(type.label + " Corpse").withStyle(type.chat))
-                    .append(Component.literal(" and marked its location.").withStyle(ChatFormatting.YELLOW)));
+                    .append(Component.literal(" and marked its location.").withStyle(ChatFormatting.YELLOW));
+                if (c.shareCorpse) {
+                    String draft = "/pc " + type.label + " Corpse x: " + pos.getX() + ", y: " + pos.getY() + ", z: " + pos.getZ();
+                    found.append(Component.literal(" [Share]").withStyle(s -> s.withColor(ChatFormatting.AQUA)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand(draft))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(draft)))));
+                }
+                Sky2MAlerts.chat(found);
             }
         }
+        if (c.candidates) candidates.removeIf(p -> {
+            if (CORPSES.values().stream().anyMatch(s -> s.found && s.pos.distSqr(p) <= 9)) return true;
+            Vec3 at = Vec3.atCenterOf(p).add(0, 0.8, 0);
+            if (eye.distanceToSqr(at) > 36 || mc.level.clip(new ClipContext(eye, at, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, mc.player)).getType() != HitResult.Type.MISS) {
+                inspected.remove(p);
+                return false;
+            }
+            return inspected.merge(p, 1, Integer::sum) >= 5;
+        });
     }
 
     /** The Frozen Corpses tab widget lists every corpse of the shaft as "Lapis: NOT LOOTED" / "Lapis: LOOTED". */
     private static void readCorpseTab() {
         MiningExtrasConfig.GlaciteMineshaft c = config();
         if (c == null || !c.corpseFinder) return;
+        Map<Corpse,Integer> counts = new LinkedHashMap<>(), looted = new LinkedHashMap<>();
         for (String line : ExtrasUtil.tabLines()) {
             Matcher m = CORPSE_TAB.matcher(line);
-            if (!m.matches() || m.group(2) != null) continue;
+            if (!m.matches()) continue;
             Corpse type = Corpse.ofLabel(m.group(1));
             if (type == null) continue;
-            for (Seen s : CORPSES.values()) if (s.type == type) s.looted = true;
+            counts.merge(type, 1, Integer::sum);
+            if (m.group(2) == null) looted.merge(type, 1, Integer::sum);
         }
+        for (Seen s : CORPSES.values()) if (counts.containsKey(s.type) && counts.get(s.type).equals(looted.get(s.type))) s.looted = true;
+        if (!counts.isEmpty() && counts.equals(looted)) candidates.clear();
     }
 
     // ------------------------------------------------------------------------------------------ pity
@@ -268,7 +302,7 @@ public final class GlaciteMineshaft {
                 .append(Component.literal(String.format(Locale.US, "%,d/%,d", lastPity, pityMax)).withStyle(ChatFormatting.AQUA)));
             return;
         }
-        if (!c.corpseProfit && !c.corpseFinder) return;
+        if (!c.corpseProfit && !c.corpseFinder && !c.journal && !c.corpseTracker) return;
         if (!Sky2MLocation.inMineshaft()) return;
         if (text.trim().equals(RESOURCEFUL)) {
             keyConsumed = false;
@@ -288,7 +322,8 @@ public final class GlaciteMineshaft {
             return;
         }
         ExtrasUtil.Loot item = ExtrasUtil.parseLoot(text);
-        if (item != null) LOOT.add(item);
+        if (item != null && !item.name().equalsIgnoreCase("REWARDS") && !item.name().startsWith("+")
+                && !item.name().endsWith(" Powder")) LOOT.add(item);
     }
 
     private static void finishLoot(MiningExtrasConfig.GlaciteMineshaft c) {
@@ -310,12 +345,18 @@ public final class GlaciteMineshaft {
             }
         }
         if (nearest != null) nearest.looted = true;
-        if (!c.corpseProfit) return;
+        ShaftJournal.corpse(type.label, consumed ? type.key : null, LOOT);
+        if (!c.corpseProfit && !c.corpseTracker) return;
 
+        if (c.npcOnly != sessionNpc) {
+            sessionNpc = c.npcOnly;
+            sessionProfit = 0;
+            sessionCorpses = 0;
+        }
         double total = 0;
         List<Component> hover = new ArrayList<>();
         for (ExtrasUtil.Loot item : LOOT) {
-            double price = ExtrasUtil.priceByName(item.name());
+            double price = c.npcOnly ? ShaftJournal.npc(ExtrasUtil.idByName(item.name())) : ExtrasUtil.priceByName(item.name());
             if (price < 0) {
                 hover.add(Component.literal(item.amount() + "x " + item.name() + " (no price)").withStyle(ChatFormatting.GRAY));
                 continue;
@@ -325,12 +366,14 @@ public final class GlaciteMineshaft {
                 .append(Component.literal(ExtrasUtil.coins(price * item.amount())).withStyle(ChatFormatting.GOLD)));
         }
         if (type.key != null && consumed) {
-            double cost = ExtrasUtil.costById(type.key);
+            double cost = c.npcOnly ? ShaftJournal.npc(type.key) : ExtrasUtil.costById(type.key);
             total -= cost;
             hover.add(Component.literal("Key cost: -" + ExtrasUtil.coins(cost)).withStyle(ChatFormatting.RED));
         } else if (type.key != null) {
             hover.add(Component.literal("Key saved by Resourceful").withStyle(ChatFormatting.GREEN));
         }
+        if (c.corpseTracker) CorpseTracker.record(type.label, LOOT, total, c.npcOnly);
+        if (!c.corpseProfit) return;
         sessionProfit += total;
         sessionCorpses++;
         hover.add(Component.empty());

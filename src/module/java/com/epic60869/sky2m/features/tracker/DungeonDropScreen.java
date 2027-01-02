@@ -70,6 +70,13 @@ public class DungeonDropScreen extends Screen {
         return part == null ? days : days.stream().filter(d -> d.name().equals(part)).toList();
     }
 
+    private void pickPart(String key) {
+        part = key;
+        if (TrackerDrops.CORPSES.equals(key)) rngOnly = false;
+        listScroll = 0;
+        page.scroll = 0;
+    }
+
     private void pickCategory(String c) {
         if (c.equals(category)) return;
         category = c;
@@ -225,10 +232,7 @@ public class DungeonDropScreen extends Screen {
         boolean hover = inView && mouseX >= x0 && mouseX < x1 && mouseY >= cy - 2 && mouseY < cy + HEAD - 2;
         Sky2MGuiStyle.category(g, font, font.plainSubstrByWidth(label, x1 - x0 - 22 - font.width(count)), x0 + 10, cy, selected, hover);
         if (!count.isEmpty()) g.text(font, count, x1 - 9 - font.width(count), cy, Sky2MGuiStyle.MUTED, false);
-        if (inView) hits.add(new Hit(x0, cy - 2, x1 - x0, HEAD, () -> {
-            part = key;
-            listScroll = 0;
-        }));
+        if (inView) hits.add(new Hit(x0, cy - 2, x1 - x0, HEAD, () -> pickPart(key)));
         return cy + HEAD;
     }
 
@@ -396,9 +400,14 @@ public class DungeonDropScreen extends Screen {
         } else {
             entries.add(new Object[]{"All", null, ""});
             if (parts.size() > 1) for (TrackerDrops.Part p : parts) {
-                // Mining's Crystal Nucleus button shows how many bundles you picked up.
-                long runs = p.name().equals(TrackerDrops.NUCLEUS) ? com.epic60869.sky2m.features.mining.dwarven.NucleusTracker.runs() : 0;
-                entries.add(new Object[]{p.name(), p.name(), runs > 0 ? String.format(Locale.US, "%,d runs", runs) : ""});
+                String count = switch (p.name()) {
+                    case TrackerDrops.NUCLEUS -> String.format(Locale.US, "%,d runs",
+                        com.epic60869.sky2m.features.mining.dwarven.NucleusTracker.runs());
+                    case TrackerDrops.CORPSES -> String.format(Locale.US, "%,d",
+                        com.epic60869.sky2m.features.mining.extras.CorpseTracker.count());
+                    default -> "";
+                };
+                entries.add(new Object[]{p.name(), p.name(), count});
             }
         }
         if (part != null && entries.stream().noneMatch(e -> part.equals(e[1]))) part = null;
@@ -443,7 +452,7 @@ public class DungeonDropScreen extends Screen {
                 labels.add(e[0] + (((String) e[2]).isEmpty() ? "" : " §7" + e[2]));
                 if (e[1] == null ? part == null : e[1].equals(part)) open = i;
             }
-            ty = page.tabs(g, x, ty + 6, x + w, labels, open, null, i -> part = (String) entries.get(i)[1]);
+            ty = page.tabs(g, x, ty + 6, x + w, labels, open, null, i -> pickPart((String) entries.get(i)[1]));
         }
 
         List<DungeonDropTracker.Row> rows = rows();

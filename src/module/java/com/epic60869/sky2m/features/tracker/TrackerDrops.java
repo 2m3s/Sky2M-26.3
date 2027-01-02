@@ -2,6 +2,8 @@ package com.epic60869.sky2m.features.tracker;
 
 import com.epic60869.sky2m.custom.RepoItems;
 import com.epic60869.sky2m.features.misc.profit.ProfitTracker;
+import com.epic60869.sky2m.features.mining.extras.CorpseTracker;
+import com.epic60869.sky2m.features.mining.dwarven.NucleusTracker;
 import com.epic60869.sky2m.price.Sky2MPriceTooltip;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -31,6 +33,7 @@ public final class TrackerDrops {
 
     /** Mining's second part: the Crystal Nucleus bundles you picked up (the Run Tracker's loot). */
     public static final String NUCLEUS = "Crystal Nucleus";
+    public static final String CORPSES = "Frozen Corpses";
 
     /**
      * One part of a category: its name and what was counted, id (or name) -> how many. {@code names} gives a key its
@@ -65,25 +68,23 @@ public final class TrackerDrops {
         }
         out.add(new Part(category, counts(child(child(child(profit, category.toUpperCase(Locale.ROOT)), "total"), "items"))));
         if (category.equals("Mining")) {
-            Part nucleus = nucleusPart();
-            if (nucleus != null) out.add(nucleus);
+            out.add(lootPart(NUCLEUS, NucleusTracker.allLoot(), NucleusTracker::itemId));
+            out.add(lootPart(CORPSES, CorpseTracker.loot(), CorpseTracker::itemId));
         }
         return out;
     }
 
-    /** The Crystal Nucleus Run Tracker's loot (all time) as a part, keyed by item id where it has one; null when there's none. */
-    private static Part nucleusPart() {
-        Map<String, Long> loot = com.epic60869.sky2m.features.mining.dwarven.NucleusTracker.allLoot();
-        if (loot.isEmpty()) return null;
+    /** Keep the original chat names for items that have no price ID yet. */
+    private static Part lootPart(String label, Map<String, Long> loot, java.util.function.Function<String, String> lookup) {
         Map<String, Long> counts = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
         for (Map.Entry<String, Long> e : loot.entrySet()) {
-            String id = com.epic60869.sky2m.features.mining.dwarven.NucleusTracker.itemId(e.getKey());
-            String key = id == null ? e.getKey() : id;
+            String id = lookup.apply(e.getKey());
+            String key = id == null || id.isEmpty() ? e.getKey() : id;
             counts.merge(key, e.getValue(), Long::sum);
             names.putIfAbsent(key, e.getKey());
         }
-        return new Part(NUCLEUS, counts, names);
+        return new Part(label, counts, names);
     }
 
     /**
