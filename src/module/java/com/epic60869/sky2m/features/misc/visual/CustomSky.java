@@ -322,26 +322,21 @@ public final class CustomSky {
     }
 
     /**
-     * The sky cube, 100 blocks out, white, with OptiFine's 3x2 cube map UVs. Faces are built like the vanilla End sky;
-     * each gets the OptiFine side it shows (bottom, top, south / north, east, west).
+     * OptiFine's 3x2 atlas in row order: bottom, top, south / west, north, east.
      */
     private static GpuBuffer cube() {
         if (cube != null) return cube;
-        // Vanilla's face order (no turn, X +90, X -90, X 180, Z +90, Z -90) -> OptiFine's side.
-        int[] sides = {4, 1, 0, 3, 5, 2};
+        float quarterTurn = (float) (Math.PI / 2);
         try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(24 * DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize())) {
             BufferBuilder builder = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-            for (int i = 0; i < 6; i++) {
+            for (int side = 0; side < 6; side++) {
                 Matrix4f m = new Matrix4f();
-                switch (i) {
-                    case 1 -> m.rotationX((float) (Math.PI / 2));
-                    case 2 -> m.rotationX((float) (-Math.PI / 2));
-                    case 3 -> m.rotationX((float) Math.PI);
-                    case 4 -> m.rotationZ((float) (Math.PI / 2));
-                    case 5 -> m.rotationZ((float) (-Math.PI / 2));
-                    default -> {}
+                if (side == 1) {
+                    m.rotationX((float) Math.PI);
+                } else if (side >= 2) {
+                    // Tilt the floor up to north, then turn around Y so every wall stays upright.
+                    m.rotationY((4 - side) * quarterTurn).rotateX(quarterTurn);
                 }
-                int side = sides[i];
                 float u = (side % 3) / 3f, v = (side / 3) / 2f, du = 1 / 3f, dv = 1 / 2f;
                 builder.addVertex(m, -100, -100, -100).setUv(u, v).setColor(-1);
                 builder.addVertex(m, -100, -100, 100).setUv(u, v + dv).setColor(-1);
