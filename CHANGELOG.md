@@ -5,6 +5,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 ## Unreleased
 
 ### Added
+- Open `/s2 bingo` to see all 25 goals and hover for details. The Bingo Progress HUD tracks personal completions from chat and the in-game card, with community progress from Hypixel.
 - Add a Sea Creature Cap HUD (Fishing > Sea Creature Cap, on by default): while you fish on any island it shows how many of your own sea creatures are alive (red at the personal cap of 10) and how many are nearby out of the lobby cap (60, 30 on Galatea), with a timer for how long your oldest one has been out (red from Barn Alert Seconds, with the "Fishing Time Limit!" title on every island), and a title when Hypixel says there is no space for another sea creature.
 - Add Year of the Seal Beach Ball helpers (Events > Year of the Seal, on by default), after SkyHanni's: in the Hub, a line along your thrown Bouncy Beach Ball's path and where it's heading, a box at head height under it (green when you're under it) with the bounce count and its rating, and a Beach Ball Tracker HUD with the balls used, Fishy Treats earned, treats per ball and per hour (`/s2 resetbeachballtracker`, also in `/s2 trackers`).
 - Add Swap Use Key (Misc > Swap Use Key): press its Toggle Key to move Use Item/Place Block onto another key (Left Click by default, which swaps it with Attack) and press it again to move it back, for trophy fishing. Minecraft's own key settings stay as they are.

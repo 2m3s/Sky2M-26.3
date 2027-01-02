@@ -52,6 +52,7 @@ public final class EventsFeatures {
             System.err.println("[Sky2M] Could not read sky2m-events.json: " + e.getMessage());
             store = new JsonObject();
         }
+        BingoCard.init();
         HoppityFeatures.init();
         ChocolateFactoryFeatures.init();
         CarnivalData.init();

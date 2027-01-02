@@ -16,6 +16,22 @@ import io.github.notenoughupdates.moulconfig.annotations.ConfigOption;
  */
 public final class EventsConfig {
     @Expose
+    @Category(name = "Bingo", desc = "View the full card with /s2 bingo.")
+    public Bingo bingo = new Bingo();
+
+    public static final class Bingo {
+        @Expose
+        @ConfigOption(name = "Bingo Card", desc = "Load the monthly card and track goal completions from chat and the Bingo Card menu.")
+        @ConfigEditorBoolean
+        public boolean enabled = true;
+
+        @Expose
+        @ConfigOption(name = "Bingo Progress HUD", desc = "Show personal and community progress on Bingo profiles. Move it in /s2 gui.")
+        @ConfigEditorBoolean
+        public boolean hud = true;
+    }
+
+    @Expose
     @Category(name = "Diana", desc = "Rare Diana mobs and lootshare.")
     public com.epic60869.sky2m.features.FeatureConfigs.Diana diana = new com.epic60869.sky2m.features.FeatureConfigs.Diana();
 
