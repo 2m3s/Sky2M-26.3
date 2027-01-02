@@ -134,6 +134,7 @@ All notable changes to Sky2M for Minecraft 26.3 are listed here, newest first. T
 - Remove the DVD Screensaver and the Trail.
 
 ### Fixed
+- Fix the `/s2 setchest` panel running off the bottom of the screen on big recipes: it now shows as many rows as fit, with a "+N more" line.
 - Fix custom skies from OptiFine-format packs showing some sides of the sky in the wrong place or turned the wrong way.
 - Fix the Sea Creature Cap and Barn Fishing Timer counting other players' sea creatures and ones you already killed as yours, which showed the personal cap reached with only one or two of yours alive: a sea creature now counts as yours when it appears at your bobber, until it dies or despawns.
 - Fix the Barn Fishing Timer using a 60 sea creature lobby cap on Galatea (30 there) and counting a Double Hook as one sea creature toward your personal cap.

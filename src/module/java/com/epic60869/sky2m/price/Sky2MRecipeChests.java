@@ -52,12 +52,15 @@ public final class Sky2MRecipeChests {
     /** Built recipe trees by "id x amount" (recipes come from the NEU repo, so they're built off the render thread). */
     private static final Map<String, Sky2MCraftHelper.Plan> PLANS = new ConcurrentHashMap<>();
     private static final Set<String> BUILDING = ConcurrentHashMap.newKeySet();
-    private static final int MAX_ROWS = 24;
     private static final int ROW = 18;
+    private static final int PAD = 4;
+    static final String HUD_ID = "recipe_chest";
     private static Path file;
 
-    /** Where the panel's "Sub-ingredients" switch was drawn last frame, in screen coordinates. */
+    /** Where the panel's "Sub-ingredients" switch was drawn last frame, in the panel's own coordinates. */
     private static int toggleX0, toggleY0, toggleX1, toggleY1;
+    /** Where the panel was drawn last frame: screen x, y and its scale. */
+    private static float[] drawnAt;
     private static boolean toggleShown;
 
     private Sky2MRecipeChests() {}
@@ -65,11 +68,19 @@ public final class Sky2MRecipeChests {
     public static void init(Path configDir) {
         file = configDir.resolve("sky2m-recipechests.json");
         load();
+        // Movable and scalable in /s2 gui (open it with the chest open); until then it sits beside the chest.
+        com.epic60869.sky2m.features.core.Sky2MHuds.registerPanel(HUD_ID, "Recipe Chest", () -> true, 180, 60, g -> {
+            var font = Minecraft.getInstance().font;
+            g.text(font, Component.literal("10x ").withStyle(ChatFormatting.GRAY)
+                .append(Component.literal("Refined Mithril").withStyle(ChatFormatting.GOLD)), PAD, PAD, 0xFFFFFFFF, true);
+            g.text(font, Component.literal("Recipe Chest (open the chest to see it)").withStyle(ChatFormatting.GRAY), PAD, PAD + 12, 0xFFFFFFFF, true);
+        });
+        com.epic60869.sky2m.features.core.Sky2MHuds.setSettingsSearch(HUD_ID, "Recipe (Craft Helper)");
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?> container)) return;
             ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> render(container, g, mouseX, mouseY));
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                if (event.button() != 0 || !toggleShown || !overToggle(event.x(), event.y())) return true;
+                if (event.button() != 0 || !overToggle(event.x(), event.y())) return true;
                 String key = openKey();
                 Assignment a = key == null ? null : CHESTS.get(key);
                 if (a == null) return true;
@@ -229,6 +240,7 @@ public final class Sky2MRecipeChests {
 
     private static void render(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g, int mouseX, int mouseY) {
         toggleShown = false;
+        drawnAt = null;
         String key = openKey();
         Assignment a = key == null ? null : CHESTS.get(key);
         if (a == null) return;
@@ -241,40 +253,47 @@ public final class Sky2MRecipeChests {
             .append(a.subs() ? Component.literal("On").withStyle(ChatFormatting.GREEN) : Component.literal("Off").withStyle(ChatFormatting.RED));
         Sky2MCraftHelper.Plan plan = plan(a);
         List<Sky2MCraftHelper.PlanRow> rows = plan == null ? List.of() : shownRows(Sky2MCraftHelper.rows(plan, contents(screen)), a.subs());
-        boolean more = rows.size() > MAX_ROWS;
-        if (more) rows = rows.subList(0, MAX_ROWS);
+        // As many rows as fit on the screen at the panel's scale, with a line saying how many more there are.
+        float scale = com.epic60869.sky2m.features.core.Sky2MHuds.placement(HUD_ID).scale;
+        int fit = Math.max(3, (int) ((g.guiHeight() / Math.max(0.1f, scale) - PAD * 2 - 24 - 12) / ROW));
+        int hidden = Math.max(0, rows.size() - fit);
+        if (hidden > 0) rows = rows.subList(0, fit);
 
         List<Component> labels = new ArrayList<>();
         for (Sky2MCraftHelper.PlanRow row : rows) labels.add(rowLabel(row));
-        int width = Math.max(font.width(title), font.width(toggle));
+        String status = plan == null ? "Loading recipes..." : rows.isEmpty() ? "This chest has everything!"
+            : hidden > 0 ? "+" + hidden + " more (turn Sub-ingredients off to see fewer)" : null;
+        int inner = Math.max(font.width(title), font.width(toggle));
         for (int i = 0; i < rows.size(); i++) {
-            width = Math.max(width, Math.max(0, rows.get(i).depth() - 1) * 10 + 20 + font.width(labels.get(i)));
+            inner = Math.max(inner, Math.max(0, rows.get(i).depth() - 1) * 10 + 20 + font.width(labels.get(i)));
         }
-        width += 4;
-        String status = plan == null ? "Loading recipes..." : rows.isEmpty() ? "This chest has everything!" : more ? "..." : null;
-        if (status != null) width = Math.max(width, font.width(status));
-        int height = 24 + rows.size() * ROW + (status != null ? 12 : 0);
+        if (status != null) inner = Math.max(inner, font.width(status));
+        int width = inner + PAD * 2;
+        int height = PAD * 2 + 24 + rows.size() * ROW + (status != null ? 12 : 0);
 
-        // Beside the chest, on the side with room (like the Kuudra chest panel).
-        int x = accessor.getX() - width - 10;
-        if (x < 4) x = accessor.getX() + accessor.getImageWidth() + 10;
-        int y = Math.max(4, accessor.getY());
-        g.fill(x - 4, y - 4, x + width + 4, y + height + 2, 0xD0101010);
-        g.text(font, title, x, y, 0xFFFFFFFF, true);
-        int ty = y + 11;
-        g.text(font, toggle, x, ty, 0xFFFFFFFF, true);
-        toggleX0 = x; toggleY0 = ty - 1; toggleX1 = x + font.width(toggle); toggleY1 = ty + 9;
+        // Until it's moved in /s2 gui: beside the chest, on the side with room.
+        int autoX = accessor.getX() - width - 6;
+        if (autoX < 2) autoX = accessor.getX() + accessor.getImageWidth() + 6;
+        int autoY = accessor.getY();
+        List<Sky2MCraftHelper.PlanRow> shown = rows;
+        drawnAt = com.epic60869.sky2m.features.core.Sky2MHuds.drawPanel(HUD_ID, g, autoX, autoY, width, height, pg -> {
+            pg.fill(0, 0, width, height, 0xD0101010);
+            pg.text(font, title, PAD, PAD, 0xFFFFFFFF, true);
+            int ty = PAD + 11;
+            pg.text(font, toggle, PAD, ty, 0xFFFFFFFF, true);
+            toggleX0 = PAD; toggleY0 = ty - 1; toggleX1 = PAD + font.width(toggle); toggleY1 = ty + 9;
+            int row = PAD + 24;
+            for (int i = 0; i < shown.size(); i++) {
+                Sky2MCraftHelper.PlanRow r = shown.get(i);
+                int indent = Math.max(0, r.depth() - 1) * 10;
+                ItemStack icon = RepoItems.itemStack(r.id());
+                if (icon != null && !icon.isEmpty()) pg.item(icon, PAD + indent, row);
+                pg.text(font, labels.get(i), PAD + indent + 20, row + 4, 0xFFFFFFFF, true);
+                row += ROW;
+            }
+            if (status != null) pg.text(font, status, PAD, row + 1, shown.isEmpty() && plan != null ? 0xFF55FF55 : 0xFFAAAAAA, true);
+        });
         toggleShown = true;
-        int row = y + 24;
-        for (int i = 0; i < rows.size(); i++) {
-            Sky2MCraftHelper.PlanRow r = rows.get(i);
-            int indent = Math.max(0, r.depth() - 1) * 10;
-            ItemStack icon = RepoItems.itemStack(r.id());
-            if (icon != null && !icon.isEmpty()) g.item(icon, x + indent, row);
-            g.text(font, labels.get(i), x + indent + 20, row + 4, 0xFFFFFFFF, true);
-            row += ROW;
-        }
-        if (status != null) g.text(font, status, x, row + 1, rows.isEmpty() && plan != null ? 0xFF55FF55 : 0xFFAAAAAA, true);
         if (overToggle(mouseX, mouseY)) {
             g.setTooltipForNextFrame(font, List.of(
                 Component.literal("Click to " + (a.subs() ? "hide" : "show") + " what the ingredients are made from").withStyle(ChatFormatting.YELLOW)),
@@ -291,8 +310,12 @@ public final class Sky2MRecipeChests {
             .append(Component.literal(Sky2MRecipeCommand.displayName(r.id())).withStyle(r.depth() <= 1 ? ChatFormatting.WHITE : ChatFormatting.GRAY));
     }
 
+    /** Whether the mouse (screen coordinates) is on the Sub-ingredients switch as it was last drawn. */
     private static boolean overToggle(double mouseX, double mouseY) {
-        return mouseX >= toggleX0 && mouseX < toggleX1 && mouseY >= toggleY0 && mouseY < toggleY1;
+        float[] at = drawnAt;
+        if (!toggleShown || at == null || at[2] <= 0) return false;
+        double lx = (mouseX - at[0]) / at[2], ly = (mouseY - at[1]) / at[2];
+        return lx >= toggleX0 && lx < toggleX1 && ly >= toggleY0 && ly < toggleY1;
     }
 
     private static Component title(Assignment a) {
